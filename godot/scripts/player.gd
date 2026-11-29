@@ -25,7 +25,7 @@ func _physics_process(delta: float) -> void:
 	var basis := camera_pivot.global_transform.basis
 	var forward := -basis.z
 	var right := basis.x
-	var direction := (right * input_vector.x + forward * input_vector.y)
+	var direction := (right * input_vector.x - forward * input_vector.y)
 	direction.y = 0.0
 	direction = direction.normalized()
 
