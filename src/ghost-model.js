@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const MODEL_URL = '/assets/models/ghost.glb';
+const MODEL_URL = `${import.meta.env.BASE_URL}assets/models/ghost.glb`;
 let modelPromise = null;
 
 function loadBaseModel() {
