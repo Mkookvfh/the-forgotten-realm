@@ -45,6 +45,20 @@ jobs:
           mkdir -p public/assets/converted/craftpix public/assets/world
           mkdir -p /tmp/tfr-assets
 
+      - name: Fetch optional KayKit archive from release
+        run: |
+          KAYKIT_ZIP="KayKit_Dungeon_Pack_1.1_FREE.zip"
+          if [ ! -f "$KAYKIT_ZIP" ]; then
+            RELEASE_JSON="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/kaykit-assets-v1" || true)"
+            ASSET_URL="$(printf '%s' "$RELEASE_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='KayKit_Dungeon_Pack_1.1_FREE.zip'),''))" 2>/dev/null || true)"
+            if [ -n "$ASSET_URL" ]; then
+              curl -fL "$ASSET_URL" -o "$KAYKIT_ZIP"
+              echo "Downloaded KayKit pack from release"
+            else
+              echo "::notice::No KayKit release asset found; skipping optional dungeon pack"
+            fi
+          fi
+
       - name: Extract 3D asset archives
         run: |
           set -euo pipefail
