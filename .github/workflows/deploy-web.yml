@@ -24,12 +24,6 @@ jobs:
           mkdir -p public/assets/world
           unzip -o open-world-dark-fantasy-obj.zip -d public/assets/world
           
-      - name: Prepare KayKit Skeleton models
-        run: |
-          bash scripts/prepare-kaykit-skeletons.sh \
-            public/assets/dungeons/KayKit_Skeletons_1.1_FREE.zip \
-            public/assets/characters/kaykit-skeletons
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
