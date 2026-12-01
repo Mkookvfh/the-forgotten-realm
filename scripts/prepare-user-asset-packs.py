@@ -80,9 +80,9 @@ def process_kenney(filename, folder, suffixes):
 def main():
     process_skeletons()
     process_kenney("kenney_skyboxes.zip", "skyboxes/kenney",
-                   (".png", ".jpg", ".jpeg", ".hdr", ".exr", ".webp"))
+                   (".png", ".jpg", ".jpeg", ".hdr", ".exr", ".webp", ".txt"))
     process_kenney("kenney_retro-textures-fantasy.zip", "textures/kenney-fantasy",
-                   (".png", ".jpg", ".jpeg", ".webp", ".json", ".mtl"))
+                   (".png", ".jpg", ".jpeg", ".webp", ".json", ".mtl", ".txt"))
 
 if __name__ == "__main__":
     main()
