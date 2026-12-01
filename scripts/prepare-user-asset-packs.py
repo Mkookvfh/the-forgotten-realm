@@ -43,7 +43,7 @@ def process_skeletons():
             parts[i].lower() == "characters" and
             i + 1 < len(parts) and parts[i + 1].lower() == "gltf"
             for i in range(len(parts) - 1)
-        ) and Path(parts[-1]).suffix.lower() in (".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg")
+        ) and Path(parts[-1]).name.lower() == "skeleton_minion.glb"
     )
     model = next((p for p in copied if p.name.lower() == "skeleton_minion.glb"), None)
     if model:
