@@ -24,7 +24,7 @@ jobs:
           mkdir -p public/assets/world
           unzip -o open-world-dark-fantasy-obj.zip -d public/assets/world
           
-      - name: Prepare uploaded Kenney and KayKit assets
+      - name: Prepare existing repository asset packs
         run: python3 scripts/prepare-user-asset-packs.py
 
       - uses: actions/setup-node@v4
