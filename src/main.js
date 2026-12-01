@@ -8,6 +8,7 @@ import { buildStaggerState, getElementMultiplier, getLowHealthBossSpecial, getWe
 import { claimBossReward } from './boss-rewards.js';
 import { createTownEventSystem } from './town-events.js';
 import { createWorldEventSystem } from './world-events.js';
+import { createOpenWorldSimulation } from './open-world-simulation.js';
 import { getExplorationJournal, explorationTotals } from './exploration-journal.js';
 import { installLandscapePrompt } from './mobile-orientation.js';
 import { createMultiplayerSession } from './multiplayer/session.js';
@@ -173,7 +174,10 @@ const state = {
   respawnPoint: null,
   comboBest: 0,
   companion: null,
-  companionOrder: 'follow'
+  companionOrder: 'follow',
+  worldSimulation: null,
+  marketModifier: 0,
+  marketTown: null
 };
 
 let toastTimer = 0;
@@ -191,6 +195,18 @@ const worldEventSystem = createWorldEventSystem(state, (event) => {
   if (event.reward.crystals) state.crystals += event.reward.crystals;
   toast(`พบเหตุการณ์: ${event.title} · ${event.message}`);
   updateHud();
+});
+const openWorldSimulation = createOpenWorldSimulation(state, {
+  notify: (event) => {
+    toast(`${event.title} · ${event.message}`);
+    updateHud();
+  },
+  reward: (reward) => {
+    if (reward.gold) state.gold += reward.gold;
+    if (reward.crystals) state.crystals += reward.crystals;
+    if (reward.xp) gainXp(reward.xp);
+    updateHud();
+  }
 });
 
 function getSaveKey(slot = currentSlot) {
@@ -2466,6 +2482,11 @@ function loadGame(slot = currentSlot) {
       }
     }
 
+    state.worldSimulation = data.state.worldSimulation && typeof data.state.worldSimulation === 'object'
+      ? data.state.worldSimulation
+      : null;
+    state.marketModifier = 0;
+    state.marketTown = null;
     state.dungeonCleared = Boolean(data.state.dungeonCleared);
     state.dungeons = data.state.dungeons && typeof data.state.dungeons === 'object'
       ? { ...data.state.dungeons }
@@ -4624,6 +4645,7 @@ function update(dt) {
   cityWorld?.update(dt, player.position.x, player.position.z, state.dayTime);
   townEventSystem.update(dt, player.position.x, player.position.z);
   worldEventSystem.update(player.position.x, player.position.z);
+  openWorldSimulation.update(dt, player.position.x, player.position.z);
     autoSaveTimer += dt;
 
   if (autoSaveTimer >= 30) {
