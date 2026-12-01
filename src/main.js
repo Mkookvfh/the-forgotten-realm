@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import { createKenneySkybox } from './kenney-skybox.js';
 import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
 import { attachKayKitSkeletonModel, updateKayKitSkeletonAnimation, resetKayKitSkeletonAnimation } from './kaykit-skeleton-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
@@ -574,7 +575,9 @@ const sky = new THREE.Mesh(
       uSunDir: { value: SKY_SUN_DIR },
       uMoonDir: { value: SKY_MOON_DIR },
       uPost: { value: 1 },
-      uExposure: { value: 1.32 }
+      uExposure: { value: 1.32 },
+      uPanorama: { value: null },
+      uUsePanorama: { value: 0 }
     },
     side: THREE.BackSide,
     depthWrite: false,
@@ -590,6 +593,8 @@ const sky = new THREE.Mesh(
   uniform float uSun;
   uniform float uPost;
   uniform float uExposure;
+  uniform sampler2D uPanorama;
+  uniform float uUsePanorama;
   uniform vec3 uSunDir;
   uniform vec3 uMoonDir;
   varying vec3 vDir;
@@ -616,6 +621,15 @@ const sky = new THREE.Mesh(
     horizon = mix(horizon, vec3(1.0,.58,.48), dusk * .42);
 
     vec3 col = mix(horizon, zenith, smoothstep(-.05, .78, h));
+
+    // Kenney's equirectangular panorama enriches the sky while the procedural
+    // shader continues to add the live sun, moon, dusk tint and stars.
+    if (uUsePanorama > 0.5) {
+      vec2 panoUv = vec2(atan(d.z, d.x) / 6.28318530718 + 0.5,
+                         asin(clamp(d.y, -1.0, 1.0)) / 3.14159265359 + 0.5);
+      vec3 panorama = texture2D(uPanorama, panoUv).rgb;
+      col = mix(col, panorama, 0.78);
+    }
 
     // Warm sun halo and disc, anchored to the real light direction
     float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
@@ -659,6 +673,10 @@ const sky = new THREE.Mesh(
 );
 sky.renderOrder = -1;
 scene.add(sky);
+
+// Kenney Skyboxes ZIP is already committed under public/assets/dungeons.
+// The asset-preparation step unpacks its panoramas into this runtime folder.
+const kenneySkybox = createKenneySkybox({ material: sky.material });
 
 // ---------- Lighting ----------
 const hemi = new THREE.HemisphereLight(0xc7e6ff, 0x5f8050, 1.35);
@@ -4096,6 +4114,7 @@ lastSun = sun;
 
 sky.visible = true;
 sky.material.uniforms.uSun.value = sun;
+kenneySkybox.update(sun, state.dayTime);
 scene.background.copy(daylight).lerp(CAVE_FOG_COLOR, caveBlend);
 scene.fog.color.copy(daylight).lerp(CAVE_FOG_COLOR, caveBlend);
 fireflies.visible = sun < 0.65 && caveBlend < .5;
