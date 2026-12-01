@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
@@ -1682,6 +1683,9 @@ function spawnEnemy(type, x, z) {
     healthBar,
     healthFill,
     sprite,
+    ghostModel: null,
+    ghostAnimTime: 0,
+    ghostFadeMaterials: [],
     bossWarning,
     animTime: 0,
     hurtTimer: 0,
@@ -1712,6 +1716,11 @@ function spawnEnemy(type, x, z) {
 
   scene.add(enemy);
   enemies.push(enemy);
+  if (type === 'wraith') {
+    attachGhostModel(enemy).catch((error) => {
+      console.warn('Ghost GLB unavailable; keeping sprite fallback:', error);
+    });
+  }
   return enemy;
 }
 
@@ -3297,6 +3306,7 @@ function respawnEnemy(enemy) {
   data.healthFill.scale.x = 1;
   data.healthFill.position.x = 0;
   resetEnemySprite(enemy);
+  resetGhostModelAnimation(data);
   scene.add(enemy);
 }
 
@@ -3888,6 +3898,7 @@ function resetEnemySprite(enemy) {
   data.sprite.material.opacity = 1;
   data.sprite.material.color.setHex(0xffffff);
   setSpriteFrame(data.sprite, data.directionRow || 0, 0, 'walk');
+  resetGhostModelAnimation(data);
 }
 
 function setDungeonEnemies(active) {
@@ -4250,6 +4261,7 @@ function updateWorld(dt, yaw) {
       data.deathTimer = Math.max(0, data.deathTimer - dt);
       data.moving = false;
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
+      updateGhostModelAnimation(data, dt);
       if (data.deathTimer <= 0) scene.remove(enemy);
       continue;
     }
@@ -4509,6 +4521,7 @@ function updateWorld(dt, yaw) {
 
     if (distance < 70) {
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
+      updateGhostModelAnimation(data, dt);
     }
   }
 }
