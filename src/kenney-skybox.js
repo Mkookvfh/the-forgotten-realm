@@ -29,6 +29,7 @@ export function createKenneySkybox({ material, onStatus } = {}) {
   let currentMode = '';
   let activeTexture = null;
   let activePath = '';
+  let failedMode = '';
 
   function loadTexture(path) {
     if (!path) return Promise.reject(new Error('Sky panorama not found'));
@@ -77,7 +78,7 @@ export function createKenneySkybox({ material, onStatus } = {}) {
     const mode = sun > 0.58 ? 'day'
       : sun > 0.18 ? 'morning'
       : 'night';
-    if (mode === currentMode) return;
+    if (mode === currentMode || mode === failedMode) return;
     currentMode = mode;
 
     const panoramas = await ready;
@@ -88,7 +89,14 @@ export function createKenneySkybox({ material, onStatus } = {}) {
 
     try {
       const texture = await loadTexture(path);
-      if (currentMode !== mode) return;
+      if (currentMode !== mode) {
+        if (texture !== activeTexture) {
+          cache.delete(path);
+          texture.dispose();
+        }
+        return;
+      }
+      failedMode = '';
       const previousTexture = activeTexture;
       const previousPath = activePath;
       material.uniforms.uPanorama.value = texture;
@@ -100,6 +108,8 @@ export function createKenneySkybox({ material, onStatus } = {}) {
         cache.delete(previousPath);
       }
     } catch (error) {
+      cache.delete(path);
+      failedMode = mode;
       onStatus?.('fallback', error);
     }
   }
