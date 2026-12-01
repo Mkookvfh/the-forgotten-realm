@@ -103,6 +103,7 @@ export function createProceduralMonster(type) {
   else humanoid(root,type);
   root.traverse(o=>{ if(o.isMesh){o.castShadow=true;o.receiveShadow=true;} });
   root.userData.procedural3D=true;
+  root.userData.proceduralType = type === 'wolf' || type === 'deer' ? 'beast' : type === 'wraith' ? 'wraith' : 'humanoid';
   return root;
 }
 
