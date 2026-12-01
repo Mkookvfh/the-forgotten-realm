@@ -149,6 +149,9 @@ jobs:
           test "$(find public/assets/converted/craftpix -type f -iname '*.glb' | wc -l)" -eq 28
           ls -lh public/assets/world/open-world-dark-fantasy.glb
 
+      - name: Prepare uploaded Kenney and KayKit assets
+        run: python3 scripts/prepare-user-asset-packs.py
+
       - name: Install project dependencies
         run: |
           rm -f package-lock.json
