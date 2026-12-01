@@ -1,7 +1,6 @@
 
 import * as THREE from 'three';
 import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
-import { attachKayKitSkeletonModel, updateKayKitSkeletonAnimation, resetKayKitSkeletonAnimation } from './kaykit-skeleton-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
@@ -1736,11 +1735,6 @@ function spawnEnemy(type, x, z) {
   if (type === 'wraith') {
     attachGhostModel(enemy).catch((error) => {
       console.warn('Ghost GLB unavailable; keeping sprite fallback:', error);
-    });
-  }
-  if (type === 'revenant') {
-    attachKayKitSkeletonModel(enemy).catch((error) => {
-      console.warn('KayKit Skeleton model unavailable; keeping sprite fallback:', error);
     });
   }
   return enemy;
@@ -3926,7 +3920,6 @@ function resetEnemySprite(enemy) {
   data.sprite.material.color.setHex(0xffffff);
   setSpriteFrame(data.sprite, data.directionRow || 0, 0, 'walk');
   resetGhostModelAnimation(data);
-  resetKayKitSkeletonAnimation(data);
 }
 
 function setDungeonEnemies(active) {
@@ -4290,7 +4283,6 @@ function updateWorld(dt, yaw) {
       data.moving = false;
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
       updateGhostModelAnimation(data, dt);
-      updateKayKitSkeletonAnimation(data, dt);
       if (data.deathTimer <= 0) scene.remove(enemy);
       continue;
     }
