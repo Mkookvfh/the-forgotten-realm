@@ -73,9 +73,15 @@ export async function attachGhostModel(enemy) {
 
   const modelRoot = new THREE.Group();
   const model = baseModel.clone(true);
+  model.traverse((object) => {
+    if (!object.isMesh || !object.material) return;
+    object.material = Array.isArray(object.material)
+      ? object.material.map((material) => material.clone())
+      : object.material.clone();
+  });
   modelRoot.add(model);
   modelRoot.position.y = 0;
-  modelRoot.rotation.y = Math.PI; // Face the same forward direction as the sprite enemies.
+  modelRoot.rotation.y = 0; // Follow the enemy's AI yaw (forward is +Z).
   modelRoot.scale.setScalar(1);
   modelRoot.userData.baseY = 0;
   modelRoot.userData.baseRotationZ = 0;
@@ -140,7 +146,7 @@ export function resetGhostModelAnimation(data) {
   if (!data?.ghostModel) return;
   data.ghostAnimTime = 0;
   data.ghostModel.position.set(0, 0, 0);
-  data.ghostModel.rotation.set(0, Math.PI, 0);
+  data.ghostModel.rotation.set(0, 0, 0);
   data.ghostModel.scale.setScalar(1);
   for (const material of data.ghostFadeMaterials || []) material.opacity = 1;
 }
