@@ -18,9 +18,7 @@ async function loadSkeletonAsset() {
         /skeleton/i.test(path) &&
         !/(weapon|sword|bow|shield|axe|staff)/i.test(path)
       );
-      const modelPath = characterModels[0] || models.find((path) =>
-        typeof path === 'string' && /\.(glb|gltf)$/i.test(path)
-      );
+      const modelPath = characterModels[0];
       if (!modelPath) throw new Error('No KayKit Skeleton character model found');
 
       const encodedPath = modelPath.split('/').map(encodeURIComponent).join('/');
