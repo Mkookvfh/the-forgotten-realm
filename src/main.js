@@ -1,6 +1,6 @@
 
 import * as THREE from 'three';
-import { createProceduralMonster } from './procedural-monsters.js';
+import { createProceduralMonster, animateProceduralMonster } from './procedural-monsters.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
@@ -1687,6 +1687,7 @@ function spawnEnemy(type, x, z) {
     healthBar,
     healthFill,
     sprite,
+    model3d,
     bossWarning,
     animTime: 0,
     hurtTimer: 0,
@@ -3893,6 +3894,11 @@ function resetEnemySprite(enemy) {
   data.sprite.material.opacity = 1;
   data.sprite.material.color.setHex(0xffffff);
   setSpriteFrame(data.sprite, data.directionRow || 0, 0, 'walk');
+  if (data.model3d) {
+    data.model3d.position.set(0, 0, 0);
+    data.model3d.rotation.set(0, 0, 0);
+    data.model3d.scale.set(1, 1, 1);
+  }
 }
 
 function setDungeonEnemies(active) {
@@ -4254,6 +4260,7 @@ function updateWorld(dt, yaw) {
     if (data.deathTimer > 0) {
       data.deathTimer = Math.max(0, data.deathTimer - dt);
       data.moving = false;
+      animateProceduralMonster(data.model3d, dt, data);
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
       if (data.deathTimer <= 0) scene.remove(enemy);
       continue;
@@ -4337,6 +4344,7 @@ function updateWorld(dt, yaw) {
 
     if (data.stunTimer > 0) {
       data.moving = false;
+      animateProceduralMonster(data.model3d, dt, data);
       if (distance < 42) updateCharacterAnimation(data, dt, player.rotation.y, enemy.rotation.y);
       continue;
     }
@@ -4512,6 +4520,7 @@ function updateWorld(dt, yaw) {
       }
     }
 
+    animateProceduralMonster(data.model3d, dt, data);
     if (distance < 70) {
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
     }
