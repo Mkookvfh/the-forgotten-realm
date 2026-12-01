@@ -33,7 +33,7 @@ function loadBaseModel() {
               const materials = Array.isArray(object.material)
                 ? object.material
                 : [object.material];
-              object.material = materials.map((material) => {
+              const clonedMaterials = materials.map((material) => {
                 const cloned = material.clone();
                 cloned.transparent = true;
                 cloned.opacity = 1;
@@ -42,7 +42,9 @@ function loadBaseModel() {
                 if (cloned.color) cloned.color.multiplyScalar(1.08);
                 return cloned;
               });
-              if (!Array.isArray(object.material)) object.material = object.material[0];
+              object.material = Array.isArray(object.material)
+                ? clonedMaterials
+                : clonedMaterials[0];
             }
           });
           resolve(model);
