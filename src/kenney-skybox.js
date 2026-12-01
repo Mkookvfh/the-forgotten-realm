@@ -10,7 +10,9 @@ function fileName(path) {
 
 function findPanoramas(files) {
   const images = files.filter(path => /\.(png|jpe?g|webp)$/i.test(path));
-  const pick = (name) => images.find(path => fileName(path).includes(name)) || null;
+  const usable = images.filter(path => !/(sample|preview|contact|tilemap)/i.test(fileName(path)));
+  const candidates = usable.length ? usable : images;
+  const pick = (name) => candidates.find(path => fileName(path).includes(name)) || null;
 
   return {
     day: pick('day'),
@@ -74,7 +76,7 @@ export function createKenneySkybox({ material, onStatus } = {}) {
       return null;
     });
 
-  async function update(sun, dayTime = 0) {
+  async function update(sun) {
     const mode = sun > 0.58 ? 'day'
       : sun > 0.18 ? 'morning'
       : 'night';
@@ -109,7 +111,7 @@ export function createKenneySkybox({ material, onStatus } = {}) {
       }
     } catch (error) {
       cache.delete(path);
-      failedMode = mode;
+      if (currentMode === mode) failedMode = mode;
       onStatus?.('fallback', error);
     }
   }
