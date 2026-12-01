@@ -56,6 +56,19 @@ jobs:
           unzip -oq "$WORLD_ZIP" -d /tmp/tfr-assets/world
           test "$(find /tmp/tfr-assets/craftpix -type f -iname '*.fbx' | wc -l)" -eq 28 || { echo "::error::Expected 28 Craftpix FBX files"; exit 1; }
           test -f /tmp/tfr-assets/world/open-world-dark-fantasy.obj || { echo "::error::World OBJ missing from archive"; exit 1; }
+          # Optional KayKit dungeon pack: preserve GLTF files and their relative BIN/texture references.
+          KAYKIT_ZIP="KayKit_Dungeon_Pack_1.1_FREE.zip"
+          if [ -f "$KAYKIT_ZIP" ]; then
+            unzip -oq "$KAYKIT_ZIP" -d /tmp/tfr-assets/kaykit
+            KAYKIT_SOURCE="/tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf"
+            test -d "$KAYKIT_SOURCE" || { echo "::error::KayKit GLTF folder missing"; exit 1; }
+            mkdir -p public/assets/dungeons/kaykit
+            cp -a "$KAYKIT_SOURCE/." public/assets/dungeons/kaykit/"
+            cp /tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/License.txt public/assets/dungeons/kaykit/License.txt
+            echo "KayKit GLTF assets copied: $(find public/assets/dungeons/kaykit -type f -iname '*.gltf' | wc -l)"
+          else
+            echo "::notice::KayKit archive not present; skipping optional dungeon assets"
+          fi
 
       - name: Create Blender conversion script
         run: |
