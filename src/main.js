@@ -4552,7 +4552,6 @@ function updateWorld(dt, yaw) {
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
       updateGhostModelAnimation(data, dt);
       updateKayKitSkeletonAnimation(data, dt);
-      updateKayKitSkeletonAnimation(data, dt);
     }
   }
 }
