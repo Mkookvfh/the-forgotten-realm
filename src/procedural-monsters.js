@@ -105,3 +105,48 @@ export function createProceduralMonster(type) {
   root.userData.procedural3D=true;
   return root;
 }
+
+
+// Subtle procedural motion keeps the low-poly enemies from feeling like static props.
+// This animation changes only the model's local transform; enemy AI and hitboxes stay intact.
+export function animateProceduralMonster(root, dt, data = {}) {
+  if (!root) return;
+
+  const motion = root.userData;
+  motion.time = (motion.time || 0) + Math.min(Math.max(Number(dt) || 0, 0), 0.05);
+  const time = motion.time;
+  const moving = Boolean(data.moving);
+  const attack = Math.max(Number(data.attackTimer) || 0, Number(data.telegraphTimer) || 0);
+  const hurt = Number(data.hurtTimer) || 0;
+  const death = Number(data.deathTimer) || 0;
+
+  if (death > 0) {
+    const aliveRatio = THREE.MathUtils.clamp(death / 1.1, 0, 1);
+    root.position.y = -0.28 * (1 - aliveRatio);
+    root.rotation.z = (motion.proceduralType === 'beast' ? -0.55 : -0.35) * (1 - aliveRatio);
+    root.scale.y = 0.72 + 0.28 * aliveRatio;
+    return;
+  }
+
+  root.scale.y = 1;
+  const walkCycle = time * 9.5;
+  const idleCycle = time * 2.1;
+  root.position.y = moving
+    ? Math.abs(Math.sin(walkCycle)) * 0.045
+    : Math.sin(idleCycle) * 0.018;
+
+  if (motion.proceduralType === 'wraith') {
+    root.position.y += Math.sin(time * 2.7) * 0.075;
+  }
+
+  root.rotation.x = hurt > 0
+    ? 0.16
+    : attack > 0
+      ? -0.12 - Math.sin(time * 14) * 0.025
+      : moving
+        ? Math.sin(walkCycle) * 0.025
+        : 0;
+  root.rotation.z = moving
+    ? Math.sin(walkCycle) * 0.025
+    : Math.sin(idleCycle) * 0.008;
+}
