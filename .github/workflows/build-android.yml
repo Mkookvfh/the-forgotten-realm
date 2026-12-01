@@ -45,6 +45,20 @@ jobs:
           mkdir -p public/assets/converted/craftpix public/assets/world
           mkdir -p /tmp/tfr-assets
 
+      - name: Fetch optional KayKit archive from release
+        run: |
+          KAYKIT_ZIP="KayKit_Dungeon_Pack_1.1_FREE.zip"
+          if [ ! -f "$KAYKIT_ZIP" ]; then
+            RELEASE_JSON="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/kaykit-assets-v1" || true)"
+            ASSET_URL="$(printf '%s' "$RELEASE_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='KayKit_Dungeon_Pack_1.1_FREE.zip'),''))" 2>/dev/null || true)"
+            if [ -n "$ASSET_URL" ]; then
+              curl -fL "$ASSET_URL" -o "$KAYKIT_ZIP"
+              echo "Downloaded KayKit pack from release"
+            else
+              echo "::notice::No KayKit release asset found; skipping optional dungeon pack"
+            fi
+          fi
+
       - name: Extract 3D asset archives
         run: |
           set -euo pipefail
@@ -56,6 +70,19 @@ jobs:
           unzip -oq "$WORLD_ZIP" -d /tmp/tfr-assets/world
           test "$(find /tmp/tfr-assets/craftpix -type f -iname '*.fbx' | wc -l)" -eq 28 || { echo "::error::Expected 28 Craftpix FBX files"; exit 1; }
           test -f /tmp/tfr-assets/world/open-world-dark-fantasy.obj || { echo "::error::World OBJ missing from archive"; exit 1; }
+          # Optional KayKit dungeon pack: preserve GLTF files and their relative BIN/texture references.
+          KAYKIT_ZIP="KayKit_Dungeon_Pack_1.1_FREE.zip"
+          if [ -f "$KAYKIT_ZIP" ]; then
+            unzip -oq "$KAYKIT_ZIP" -d /tmp/tfr-assets/kaykit
+            KAYKIT_SOURCE="/tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf"
+            test -d "$KAYKIT_SOURCE" || { echo "::error::KayKit GLTF folder missing"; exit 1; }
+            mkdir -p public/assets/dungeons/kaykit
+            cp -a "$KAYKIT_SOURCE/." public/assets/dungeons/kaykit/
+            cp /tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/License.txt public/assets/dungeons/kaykit/License.txt
+            echo "KayKit GLTF assets copied: $(find public/assets/dungeons/kaykit -type f -iname '*.gltf' | wc -l)"
+          else
+            echo "::notice::KayKit archive not present; skipping optional dungeon assets"
+          fi
 
       - name: Create Blender conversion script
         run: |
@@ -121,6 +148,9 @@ jobs:
           echo "Converted Craftpix GLB files: $(find public/assets/converted/craftpix -type f -iname '*.glb' | wc -l)"
           test "$(find public/assets/converted/craftpix -type f -iname '*.glb' | wc -l)" -eq 28
           ls -lh public/assets/world/open-world-dark-fantasy.glb
+
+      - name: Prepare uploaded Kenney and KayKit assets
+        run: python3 scripts/prepare-user-asset-packs.py
 
       - name: Install project dependencies
         run: |

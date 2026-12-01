@@ -1415,7 +1415,8 @@ export function createSystems(ctx) {
   }
 
   function shopPrice(item) {
-    return Math.max(1, Math.round(item.price * (1 + repPriceModifier())));
+    const marketModifier = THREE.MathUtils.clamp(Number(state.marketModifier) || 0, -0.25, 0.35);
+    return Math.max(1, Math.round(item.price * (1 + repPriceModifier()) * (1 + marketModifier)));
   }
 
   function addReputation(faction, amount, reason = '') {
@@ -2929,7 +2930,8 @@ export function createSystems(ctx) {
     const item = SHOP_ITEMS.find((entry) => entry.id === id);
     if (!item || !MATERIAL_INFO[id] || getCount(id) <= 0) return;
 
-    const value = Math.max(1, Math.floor(item.price * .5));
+    const marketModifier = THREE.MathUtils.clamp(Number(state.marketModifier) || 0, -0.25, 0.35);
+    const value = Math.max(1, Math.floor(item.price * .5 * (1 + marketModifier)));
     state.inventory[id] = getCount(id) - 1;
     state.gold += value;
 

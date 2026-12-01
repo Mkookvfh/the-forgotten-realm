@@ -1,6 +1,7 @@
 
 import * as THREE from 'three';
 import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
+import { attachKayKitSkeletonModel, updateKayKitSkeletonAnimation, resetKayKitSkeletonAnimation } from './kaykit-skeleton-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
@@ -8,6 +9,7 @@ import { buildStaggerState, getElementMultiplier, getLowHealthBossSpecial, getWe
 import { claimBossReward } from './boss-rewards.js';
 import { createTownEventSystem } from './town-events.js';
 import { createWorldEventSystem } from './world-events.js';
+import { createOpenWorldSimulation } from './open-world-simulation.js';
 import { getExplorationJournal, explorationTotals } from './exploration-journal.js';
 import { installLandscapePrompt } from './mobile-orientation.js';
 import { createMultiplayerSession } from './multiplayer/session.js';
@@ -173,7 +175,10 @@ const state = {
   respawnPoint: null,
   comboBest: 0,
   companion: null,
-  companionOrder: 'follow'
+  companionOrder: 'follow',
+  worldSimulation: null,
+  marketModifier: 0,
+  marketTown: null
 };
 
 let toastTimer = 0;
@@ -191,6 +196,18 @@ const worldEventSystem = createWorldEventSystem(state, (event) => {
   if (event.reward.crystals) state.crystals += event.reward.crystals;
   toast(`พบเหตุการณ์: ${event.title} · ${event.message}`);
   updateHud();
+});
+const openWorldSimulation = createOpenWorldSimulation(state, {
+  notify: (event) => {
+    toast(`${event.title} · ${event.message}`);
+    updateHud();
+  },
+  reward: (reward) => {
+    if (reward.gold) state.gold += reward.gold;
+    if (reward.crystals) state.crystals += reward.crystals;
+    if (reward.xp) gainXp(reward.xp);
+    updateHud();
+  }
 });
 
 function getSaveKey(slot = currentSlot) {
@@ -1721,6 +1738,11 @@ function spawnEnemy(type, x, z) {
       console.warn('Ghost GLB unavailable; keeping sprite fallback:', error);
     });
   }
+  if (type === 'revenant') {
+    attachKayKitSkeletonModel(enemy).catch((error) => {
+      console.warn('KayKit Minion model unavailable; keeping sprite fallback:', error);
+    });
+  }
   return enemy;
 }
 
@@ -2466,6 +2488,11 @@ function loadGame(slot = currentSlot) {
       }
     }
 
+    state.worldSimulation = data.state.worldSimulation && typeof data.state.worldSimulation === 'object'
+      ? data.state.worldSimulation
+      : null;
+    state.marketModifier = 0;
+    state.marketTown = null;
     state.dungeonCleared = Boolean(data.state.dungeonCleared);
     state.dungeons = data.state.dungeons && typeof data.state.dungeons === 'object'
       ? { ...data.state.dungeons }
@@ -3899,6 +3926,7 @@ function resetEnemySprite(enemy) {
   data.sprite.material.color.setHex(0xffffff);
   setSpriteFrame(data.sprite, data.directionRow || 0, 0, 'walk');
   resetGhostModelAnimation(data);
+  resetKayKitSkeletonAnimation(data);
 }
 
 function setDungeonEnemies(active) {
@@ -4262,6 +4290,7 @@ function updateWorld(dt, yaw) {
       data.moving = false;
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
       updateGhostModelAnimation(data, dt);
+      updateKayKitSkeletonAnimation(data, dt);
       if (data.deathTimer <= 0) scene.remove(enemy);
       continue;
     }
@@ -4522,6 +4551,7 @@ function updateWorld(dt, yaw) {
     if (distance < 70) {
       updateCharacterAnimation(data, dt, yaw, enemy.rotation.y);
       updateGhostModelAnimation(data, dt);
+      updateKayKitSkeletonAnimation(data, dt);
     }
   }
 }
@@ -4624,6 +4654,7 @@ function update(dt) {
   cityWorld?.update(dt, player.position.x, player.position.z, state.dayTime);
   townEventSystem.update(dt, player.position.x, player.position.z);
   worldEventSystem.update(player.position.x, player.position.z);
+  openWorldSimulation.update(dt, player.position.x, player.position.z);
     autoSaveTimer += dt;
 
   if (autoSaveTimer >= 30) {
