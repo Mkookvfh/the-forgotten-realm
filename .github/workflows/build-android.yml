@@ -63,7 +63,7 @@ jobs:
             KAYKIT_SOURCE="/tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/Assets/gltf"
             test -d "$KAYKIT_SOURCE" || { echo "::error::KayKit GLTF folder missing"; exit 1; }
             mkdir -p public/assets/dungeons/kaykit
-            cp -a "$KAYKIT_SOURCE/." public/assets/dungeons/kaykit/"
+            cp -a "$KAYKIT_SOURCE/." public/assets/dungeons/kaykit/
             cp /tmp/tfr-assets/kaykit/KayKit_Dungeon_Pack_1.1_FREE/License.txt public/assets/dungeons/kaykit/License.txt
             echo "KayKit GLTF assets copied: $(find public/assets/dungeons/kaykit -type f -iname '*.gltf' | wc -l)"
           else
