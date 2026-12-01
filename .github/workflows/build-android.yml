@@ -84,12 +84,6 @@ jobs:
             echo "::notice::KayKit archive not present; skipping optional dungeon assets"
           fi
 
-      - name: Prepare KayKit Skeleton models
-        run: |
-          bash scripts/prepare-kaykit-skeletons.sh \
-            public/assets/dungeons/KayKit_Skeletons_1.1_FREE.zip \
-            public/assets/characters/kaykit-skeletons
-
       - name: Create Blender conversion script
         run: |
           cat > /tmp/convert-assets.py <<'PY'
