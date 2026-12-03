@@ -88,6 +88,27 @@ function createProceduralRig() {
   mask.position.set(0, .035, .19);
   head.add(mask);
 
+  // Full helm and crest worn over the hood when metal armour is equipped.
+  const helmet = new THREE.Group();
+  helmet.name = 'Helmet';
+  helmet.visible = false;
+  head.add(helmet);
+  const helmShell = new THREE.Mesh(
+    new THREE.SphereGeometry(.225, 12, 10, 0, Math.PI * 2, 0, Math.PI * .62),
+    armor
+  );
+  helmShell.position.y = .045;
+  helmShell.castShadow = true;
+  helmet.add(helmShell);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(.3, .1, .09), dark);
+  visor.position.set(0, .05, .185);
+  visor.castShadow = true;
+  helmet.add(visor);
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(.055, .16, .34), capeMat);
+  crest.position.set(0, .225, -.01);
+  crest.castShadow = true;
+  helmet.add(crest);
+
   const cape = new THREE.Mesh(new THREE.ConeGeometry(.38, .78, 7), capeMat);
   cape.position.set(0, -.13, -.2);
   cape.rotation.x = -.12;
@@ -114,6 +135,43 @@ function createProceduralRig() {
     hand.position.y = -.56;
     hand.castShadow = true;
     arm.add(hand);
+    if (side > 0) {
+      // Sword held in the right hand so the rig reads as a full warrior.
+      const sword = new THREE.Group();
+      sword.name = 'Sword';
+      sword.position.set(0, -.6, .04);
+      sword.rotation.x = -.18;
+      arm.add(sword);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .16, 8), leather);
+      grip.castShadow = true;
+      sword.add(grip);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(.24, .045, .06), trim);
+      guard.position.y = -.09;
+      guard.castShadow = true;
+      sword.add(guard);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), trim);
+      pommel.position.y = .09;
+      sword.add(pommel);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(.065, .72, .022), armor);
+      blade.position.y = -.47;
+      blade.castShadow = true;
+      sword.add(blade);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(.045, .12, 4), armor);
+      tip.position.y = -.89;
+      tip.rotation.y = Math.PI / 4;
+      sword.add(tip);
+    } else {
+      // Round shield strapped to the left forearm.
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .06, 10), armor);
+      shield.name = 'Shield';
+      shield.position.set(-.08, -.34, .06);
+      shield.rotation.x = Math.PI / 2;
+      shield.castShadow = true;
+      arm.add(shield);
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), trim);
+      boss.position.set(-.08, -.34, .12);
+      arm.add(boss);
+    }
     armPivots.push({ side, pivot: arm });
   }
 
@@ -144,7 +202,7 @@ function createProceduralRig() {
   torso.add(glow);
 
   return {
-    rig, hips, torso, head, armPivots, legPivots,
+    rig, hips, torso, head, helmet, armPivots, legPivots,
     cloth, armor, leather, capeMat
   };
 }
@@ -170,6 +228,7 @@ export function createPlayerCharacter(body, fallbackSprite, options = {}) {
     parts.armor.color.setHex(metal ? 0xb0b8c4 : 0x7d8798);
     parts.leather.color.setHex(metal ? 0x332c35 : 0x3a2630);
     parts.capeMat.color.setHex(armorId === 'shadow' ? 0x241d38 : 0x70283d);
+    parts.helmet.visible = metal;
   }
 
   function selectAction(stateName) {

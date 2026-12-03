@@ -1405,6 +1405,18 @@ scene.add(player);
 const multiplayerSession = createMultiplayerSession({ maxPlayers: 2 });
 window.theForgottenRealm = window.theForgottenRealm || {};
 window.theForgottenRealm.multiplayer = multiplayerSession;
+// The snapshot runs from the multiplayer UI's own loop, outside update(),
+// so it derives the animation from module state instead of loop locals.
+function localAnimationState() {
+  if (dodgeTimer > 0) return 'dodge';
+  if (attackAnimTimer > 0) return 'attack';
+  const walking = input.x !== 0 || input.y !== 0 ||
+    keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
+    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
+  if (!walking) return 'idle';
+  return (input.run || keys.ShiftLeft || keys.ShiftRight) ? 'run' : 'walk';
+}
+
 const multiplayerUI = createMultiplayerUI({
   session: multiplayerSession,
   scene,
@@ -1413,7 +1425,7 @@ const multiplayerUI = createMultiplayerUI({
     yaw: player.rotation.y,
     hp: state.hp,
     level: state.level,
-    animation: dodgeTimer > 0 ? 'dodge' : attackAnimTimer > 0 ? 'attack' : moving ? (isRunning ? 'run' : 'walk') : 'idle'
+    animation: localAnimationState()
   })
 });
 
