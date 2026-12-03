@@ -48,12 +48,14 @@ function createSword({ blade, grip, trim }) {
   return sword;
 }
 
-// Strapped to the left forearm; the boss and disc share one group so they
-// can never drift apart if the forearm rig is adjusted.
+// Strapped to the outside of the left forearm; the boss and disc share one
+// group so they can never drift apart if the forearm rig is adjusted. The
+// offset clears the chest capsule at rest and stays constant through the
+// walking arm swing, which only rotates the arm around X.
 function createShield({ armor, trim }) {
   const shield = new THREE.Group();
   shield.name = 'Shield';
-  shield.position.set(-.08, -.34, .06);
+  shield.position.set(-.27, -.34, .10);
 
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .06, 10), armor);
   disc.rotation.x = Math.PI / 2;
