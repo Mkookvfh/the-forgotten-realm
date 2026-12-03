@@ -6,6 +6,10 @@ import {
 } from './pixelSprites.js';
 import { SECRETS, WORLD_BOUNDS } from './worldData.js';
 import { claimSecretRegionReward } from './secret-region-rewards.js';
+import {
+  CRIME_TYPES, createSocialMemory, findWitnessToIntimidate, isShopOpen,
+  nearestSheriffPost, pickWitnesses, routineGoal
+} from './world-life.js';
 
 export const RARITY = {
   common: { name: 'ธรรมดา', color: '#c9c9c9' },
@@ -1360,6 +1364,13 @@ export function createSystems(ctx) {
   let shopOpen = false;
   let minimapContext = null;
 
+  // Crimes the settlements actually heard about survive across sessions.
+  const socialMemory = createSocialMemory(state, {
+    day: () => Math.floor(Number(state.worldSimulation?.day) || 0)
+  });
+  const umbrellaPoleMat = new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: .9 });
+  const umbrellaCanopyMat = new THREE.MeshStandardMaterial({ color: 0x7a3d4a, roughness: .95 });
+
   function initState() {
     if (!state.inventory || typeof state.inventory !== 'object') {
       state.inventory = { sword: 1, leather: 1 };
@@ -1391,6 +1402,7 @@ export function createSystems(ctx) {
     if (!Array.isArray(state.waypoints)) state.waypoints = [];
     if (!Array.isArray(state.explored)) state.explored = [];
     state.cartographer = Math.max(0, Math.round(Number(state.cartographer) || 0));
+    socialMemory.ensure();
   }
 
   /* ---------------- Reputation, factions and choices ---------------- */
@@ -1980,6 +1992,19 @@ export function createSystems(ctx) {
 
     const y = surfaceY(data.position[0], data.position[2], data.position[1]);
     group.position.set(data.position[0], y, data.position[2]);
+    // Villagers carry an umbrella that appears during rain instead of always
+    // sprinting for cover, so the streets still look alive in bad weather.
+    const umbrella = new THREE.Group();
+    umbrella.name = 'Umbrella';
+    umbrella.visible = false;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.5, 6), umbrellaPoleMat);
+    pole.position.set(.24, 1.5, .06);
+    umbrella.add(pole);
+    const canopy = new THREE.Mesh(new THREE.ConeGeometry(.62, .3, 10), umbrellaCanopyMat);
+    canopy.position.set(.24, 2.28, .06);
+    umbrella.add(canopy);
+    group.add(umbrella);
+
     group.userData = {
       kind: 'npc',
       npcId: data.id,
@@ -1992,6 +2017,11 @@ export function createSystems(ctx) {
       directionRow: 0,
       moving: false,
       baseTint: 0xffffff,
+      // Home doubles as the place to shelter when it starts raining.
+      shelter: { x: data.position[0], z: data.position[2] },
+      activity: 'routine',
+      umbrella,
+      witness: null,
       target: new THREE.Vector3(data.position[0], y, data.position[2])
     };
     scene.add(group);
@@ -2692,6 +2722,11 @@ export function createSystems(ctx) {
       repEl.title = `ชื่อเสียง ${repValue(npc.faction)}`;
     }
     textEl.textContent = dialogue.text;
+    // Villagers who heard the report about the player recognise the outfit.
+    const memoryNote = socialMemory.attireLine();
+    if (memoryNote && dialogue.mode === 'topics' && !dialogue.text.includes(memoryNote)) {
+      textEl.textContent = `${dialogue.text}\n\n${memoryNote}`;
+    }
 
     if (choicesEl) {
       choicesEl.innerHTML = '';
@@ -2789,6 +2824,9 @@ export function createSystems(ctx) {
       closeDialogue();
       return true;
     }
+
+    // Silencing a fleeing witness comes first: it is a timed opportunity.
+    if (intimidateNearbyWitness()) return true;
 
     const nearbyChest = bossChests.find((chest) =>
       !chest.userData.opened && player.position.distanceTo(chest.position) < 3.2
@@ -2943,6 +2981,11 @@ export function createSystems(ctx) {
   }
 
   function openShop() {
+    // Shopkeepers keep their own hours; the night market is closed.
+    if (!isShopOpen(state.dayTime)) {
+      toast('ร้านปิดกลางคืนแล้ว · เปิดอีกครั้งหลังรุ่งสาง');
+      return;
+    }
     shopOpen = true;
     const panel = $('#shop-panel');
     if (panel) panel.classList.remove('hidden');
@@ -3904,19 +3947,119 @@ export function createSystems(ctx) {
     canvas.addEventListener('pointercancel', endPointer);
   }
 
-  function updateNpcSchedules(dt, yaw) {
+  function onWitnessReported(npc, report) {
+    npc.userData.witness = null;
+    const crime = socialMemory.markReported(report.crimeId);
+    if (!crime) return;
+    const crimeType = CRIME_TYPES[crime.kind];
+    addReputation('kingdom', crimeType.reputation, `พยานแจ้ง: ${crimeType.label}`);
+    state.bounty = Math.round(socialMemory.memory.bounty);
+    toast(`พยานถึง${report.post.name}แล้ว · ทางการขึ้นทะเบียน${crimeType.label} (ค่าหัว ${state.bounty} ทอง)`);
+    updateHud();
+  }
+
+  /* Turns the nearest villagers into witnesses who really have to run to the
+     guard post before the crime becomes public knowledge. */
+  function registerCrime(kind = 'assault', position = player.position, details = {}) {
+    const crimeType = CRIME_TYPES[kind];
+    if (!crimeType) return null;
+    // The victim is a witness too: they run for the guards the moment they
+    // are struck, which is what makes intimidating them a real option.
+    const seen = pickWitnesses(npcs, position.x, position.z, 20, 3);
+    const crime = socialMemory.recordCrime(kind, {
+      victim: details.victim || '',
+      x: position.x,
+      z: position.z,
+      witnesses: seen.length,
+      armor: state.armor,
+      weapon: state.weapon
+    });
+    for (const { npc } of seen) {
+      npc.userData.witness = {
+        crimeId: crime.id,
+        post: nearestSheriffPost(npc.position.x, npc.position.z),
+        state: 'fleeing'
+      };
+    }
+    if (seen.length) {
+      toast(`มีพยาน ${seen.length} คนเห็นเหตุการณ์ · กำลังวิ่งไปแจ้ง${seen[0].npc.userData.witness.post.name}`);
+    } else {
+      toast('ไม่มีใครเห็นเหตุการณ์... แต่ร่องรอยยังอยู่ในความทรงจำของเมือง');
+    }
+    return crime;
+  }
+
+  /* E next to a fleeing witness silences the report before it reaches the
+     guards; the crime is still remembered as an intimidation. */
+  function intimidateNearbyWitness() {
+    const target = findWitnessToIntimidate(
+      npcs, player.position.x, player.position.z, 3.6
+    );
+    if (!target) return false;
+    const report = target.userData.witness;
+    target.userData.witness = null;
+    socialMemory.markIntimidated(report.crimeId);
+    addReputation('kingdom', -3, 'ข่มขู่พยาน');
+    toast('เจ้าข่มขู่พยานสำเร็จ · พยานเก็บปากแล้ววิ่งหนีกลับบ้าน');
+    return true;
+  }
+
+  function nearbyNpc(position, range = 1.9, forward = null) {
+    let nearest = null;
+    let nearestDistance = range;
+    for (const npc of npcs) {
+      const dx = npc.position.x - position.x;
+      const dz = npc.position.z - position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > nearestDistance || distance < .001) continue;
+      if (forward && (dx * forward.x + dz * forward.z) / distance < .2) continue;
+      nearest = npc;
+      nearestDistance = distance;
+    }
+    return nearest;
+  }
+
+  function updateNpcSchedules(dt, yaw, weather = {}) {
     const time = Number(state.dayTime) || 0;
+    const raining = Boolean(weather.raining);
 
     for (const npc of npcs) {
       const data = NPC_DATA.find((entry) => entry.id === npc.userData.npcId);
-      if (!data || !Array.isArray(data.schedule)) continue;
-
-      const stop = data.schedule.find((entry) =>
-        time >= entry.from && time < entry.to
-      ) || data.schedule[0];
+      if (!data) continue;
 
       const goal = npc.userData.target;
-      goal.set(stop.position[0], surfaceY(stop.position[0], stop.position[2], stop.position[1]), stop.position[2]);
+      const report = npc.userData.witness;
+      let speed = .85;
+
+      if (report && report.state === 'fleeing') {
+        // A witness runs straight for the guard post, ignoring routine/rain.
+        goal.set(
+          report.post.x,
+          surfaceY(report.post.x, report.post.z, 0),
+          report.post.z
+        );
+        speed = 3.1;
+        npc.userData.umbrella.visible = raining;
+        npc.userData.activity = 'reporting';
+      } else {
+        const shelter = npc.userData.shelter;
+        const shelterDistance = Math.hypot(
+          shelter.x - npc.position.x,
+          shelter.z - npc.position.z
+        );
+        const plan = routineGoal({
+          schedule: data.schedule,
+          dayTime: time,
+          raining,
+          shelter,
+          position: data.position,
+          shelterDistance
+        });
+        goal.set(plan.x, surfaceY(plan.x, plan.z, 0), plan.z);
+        speed = plan.speed;
+        npc.userData.umbrella.visible = plan.umbrella;
+        npc.userData.activity = plan.phase;
+      }
 
       const dx = goal.x - npc.position.x;
       const dz = goal.z - npc.position.z;
@@ -3924,8 +4067,12 @@ export function createSystems(ctx) {
 
       npc.userData.moving = distance > .35;
 
+      if (report && report.state === 'fleeing' && distance < 1.6) {
+        onWitnessReported(npc, report);
+      }
+
       if (distance > .35) {
-        const step = Math.min(distance, dt * .85);
+        const step = Math.min(distance, dt * speed);
         npc.position.x += dx / distance * step;
         npc.position.z += dz / distance * step;
         npc.rotation.y = Math.atan2(dx, dz);
@@ -3948,9 +4095,9 @@ export function createSystems(ctx) {
     }
   }
 
-  function update(dt, yaw) {
+  function update(dt, yaw, weather = {}) {
     updateQuestGuideArrow(yaw, dt);
-    updateNpcSchedules(dt, yaw);
+    updateNpcSchedules(dt, yaw, weather);
     updateSecrets(dt);
 
     const maxMana = state.maxMana || 100;
@@ -4337,6 +4484,10 @@ export function createSystems(ctx) {
     serializeWorld,
     deserializeWorld,
     restoreState,
+    registerCrime,
+    intimidateNearbyWitness,
+    nearbyNpc,
+    socialMemory,
     drawWorldMap,
     refreshInventoryUI,
     refreshQuestUI,

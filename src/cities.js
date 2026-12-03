@@ -41,6 +41,8 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
   ];
   const npcSkin = new THREE.MeshStandardMaterial({color:0xc89b78,roughness:1});
   const npcHair = new THREE.MeshStandardMaterial({color:0x30251f,roughness:1});
+  const umbrellaPoleMat = new THREE.MeshStandardMaterial({color:0x4a3728,roughness:.9});
+  const umbrellaCanopyMat = new THREE.MeshStandardMaterial({color:0x5d6f86,roughness:.95});
   const boxGeo = new THREE.BoxGeometry(1,1,1);
 
   function groundY(x,z) {
@@ -121,13 +123,20 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
     const belt=addBox(group,wood,0,.78,0,.48,.12,.38);
     const shadow=new THREE.Mesh(new THREE.CircleGeometry(.42,12),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2; shadow.position.y=.025; group.add(shadow);
+    // Rain prop: villagers hold an umbrella while heading indoors.
+    const umbrella=new THREE.Group(); umbrella.visible=false;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.1,6),umbrellaPoleMat);
+    pole.position.set(.3,1.6,0); umbrella.add(pole);
+    const canopy=new THREE.Mesh(new THREE.ConeGeometry(.58,.26,10),umbrellaCanopyMat);
+    canopy.position.set(.3,2.22,0); umbrella.add(canopy);
+    group.add(umbrella);
     const angle=index*2.4+city.x*.03;
     const radius=city.size*(5.5+index%3*1.4);
     const homeX=city.x+Math.cos(angle)*radius;
     const homeZ=city.z+Math.sin(angle)*radius;
     group.position.set(homeX,groundY(homeX,homeZ),homeZ);
     (city.root || root).add(group);
-    residents.push({id:`${city.id}:${index}`,mesh:group,city,homeX,homeZ,scheduleX:homeX,scheduleZ:homeZ,scheduleMode:'home',phase:index*1.7,speed:.45+(index%3)*.12,body,goalX:homeX,goalZ:homeZ,wait:1+index%4,index});
+    residents.push({id:`${city.id}:${index}`,mesh:group,city,homeX,homeZ,scheduleX:homeX,scheduleZ:homeZ,scheduleMode:'home',phase:index*1.7,speed:.45+(index%3)*.12,body,umbrella,goalX:homeX,goalZ:homeZ,wait:1+index%4,index});
   }
   function makeLamp(city, lx,lz) {
     const x=city.x+lx*city.size,z=city.z+lz*city.size,y=groundY(x,z);
@@ -228,8 +237,9 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
       }
       return restored;
     },
-    update(dt, playerX=0, playerZ=0, dayTime=.5) {
+    update(dt, playerX=0, playerZ=0, dayTime=.5, weather={}) {
       const activeRange = mobile ? 155 : 220;
+      const raining = Boolean(weather && weather.raining);
       const t = ((Number.isFinite(dayTime) ? dayTime : .5) % 1 + 1) % 1;
       const scheduleMode = t >= .20 && t < .35 ? 'morning' : t >= .35 && t < .68 ? 'day' : t >= .68 && t < .82 ? 'evening' : 'night';
       for (const entry of cityRoots) {
@@ -238,6 +248,11 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
       }
       for (const npc of residents) {
         if (!npc.city.root.visible) continue;
+        npc.umbrella.visible = raining;
+        if (raining) {
+          // Rain overrides the daily routine: everyone hurries indoors.
+          npc.goalX = npc.homeX; npc.goalZ = npc.homeZ; npc.wait = 0;
+        }
         if (npc.scheduleMode !== scheduleMode) {
           npc.scheduleMode = scheduleMode;
           const size = npc.city.size;
@@ -256,6 +271,7 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
           npc.goalX = npc.scheduleX; npc.goalZ = npc.scheduleZ; npc.wait = 0;
         }
         npc.wait-=dt;
+        const moveSpeed=npc.speed*(raining?2.1:1);
         const dx=npc.goalX-npc.mesh.position.x,dz=npc.goalZ-npc.mesh.position.z;
         const dist=Math.hypot(dx,dz);
         if (dist<.6 || npc.wait<=0) {
@@ -270,7 +286,7 @@ export function createCityWorld({ scene, getHeight = () => 0, mobile = false }) 
             npc.goalZ=npc.scheduleZ+Math.sin(a)*radius;
           }
         } else if (dist>.01) {
-          const step=Math.min(dist,npc.speed*dt);
+          const step=Math.min(dist,moveSpeed*dt);
           const nx=npc.mesh.position.x+dx/dist*step;
           const nz=npc.mesh.position.z+dz/dist*step;
           if (!this.blocked(nx,nz,.42)) {

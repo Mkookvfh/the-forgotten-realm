@@ -38,6 +38,8 @@ import { createCombatFeedback } from './combat-feedback.js';
 import { createCameraShake } from './camera-shake.js';
 import { createVegetationManager } from './vegetation/vegetation-manager.js';
 import { createAmbientBirds } from './ambient-birds.js';
+import { createEcosystem } from './ecosystem.js';
+import { nearestPrey } from './world-life.js';
 import { createStarterScenery } from './starter-scenery.js';
 import { REGIONS, LANDMARKS, WORLD_BOUNDS, regionAt } from './worldData.js';
 import './style.css';
@@ -755,6 +757,12 @@ const ambientBirds = createAmbientBirds({
   scene,
   getHeight: (x, z) => getTerrainHeight(x, z, 0) ?? 0,
   mobile: isTouch
+});
+// Carrion layer: animal corpses rot in stages and vultures come down to feed.
+const ecosystem = createEcosystem({
+  scene,
+  getHeight: (x, z) => getTerrainHeight(x, z, 0) ?? 0,
+  toast
 });
 let fallbackHidden = false;
 worldStreamer.init().then((ok) => {
@@ -3394,6 +3402,14 @@ function defeatEnemy(enemy) {
   state.crystals += crystals;
   state.gold += gold;
 
+  // A dead deer leaves a carcass behind; killing one near villagers is poaching.
+  if (type === 'deer' && !data.dungeon) {
+    ecosystem.spawnCorpse(enemy.position.x, enemy.position.z, 'player');
+    if (systems.nearbyNpc?.(enemy.position, 26)) {
+      systems.registerCrime('poaching', enemy.position, { victim: 'deer' });
+    }
+  }
+
   // Open-world boss rewards are unique per save slot, even after respawn.
   const uniqueBossReward = !data.dungeon ? claimBossReward(state.flags, type) : null;
   if (uniqueBossReward) {
@@ -3927,10 +3943,57 @@ function attack() {
       toast(`โจมตี ${target.userData.name} -${Math.round(dealt * 10) / 10}`);
     }
   } else {
-    toast('ไม่มีศัตรูอยู่ในระยะ');
+    // Swinging at a villager is a crime; nearby townsfolk run to report it.
+    // A swing next to someone counts even if the camera is turned away.
+    const swungAt = systems.nearbyNpc?.(player.position, Math.min(weapon.range, 2.6));
+    if (swungAt) {
+      swungAt.userData.hurtTimer = .35;
+      systems.registerCrime('assault', swungAt.position, {
+        victim: swungAt.userData.npcId
+      });
+    } else {
+      toast('ไม่มีศัตรูอยู่ในระยะ');
+    }
   }
 
   updateHud();
+}
+
+function fellDeer(wolf, deer) {
+  const data = deer.userData;
+  if (!data.alive) return;
+  data.alive = false;
+  data.hp = 0;
+  data.moving = false;
+  data.healthBar.visible = false;
+  data.deathTimer = 0;
+  // Wolves do not drop player loot; the body stays in the world to rot.
+  data.respawnTimer = 70 + Math.random() * 50;
+  ecosystem.spawnCorpse(deer.position.x, deer.position.z, 'wolf');
+  scene.remove(deer);
+  toast(`${wolf.userData.name} ล้มกวางวิญญาณได้ · ซากยังนอนอยู่กลางป่า`);
+}
+
+// Wolves hunt deer as a pack; returns true when the wolf is busy with prey.
+function huntDeerFor(wolf, speed, dt) {
+  const prey = enemies
+    .filter((mate) => mate.userData.alive && mate.userData.type === 'deer' && !mate.userData.dungeon)
+    .map((mate) => ({ prey: mate, x: mate.position.x, z: mate.position.z }));
+  const hunt = nearestPrey(wolf.position, prey, 34);
+  if (!hunt) return false;
+
+  const target = hunt.prey;
+  const dx = target.position.x - wolf.position.x;
+  const dz = target.position.z - wolf.position.z;
+  const distance = Math.hypot(dx, dz);
+  wolf.rotation.y = Math.atan2(dx, dz);
+  if (distance <= 1.2) {
+    fellDeer(wolf, target);
+    return false;
+  }
+  const step = Math.min(distance, dt * speed * 1.15);
+  moveEnemySafely(wolf, dx / distance * step, dz / distance * step);
+  return true;
 }
 
 function resetEnemySprite(enemy) {
@@ -4399,7 +4462,14 @@ function updateWorld(dt, yaw) {
 
     data.moving = false;
 
-    if (data.kind === 'animal' && data.type === 'deer') {
+    // A wolf outside combat hunts the closest deer before it returns home.
+    const hunting = data.type === 'wolf' && !wolfPackAggro && distance > stats.aggro
+      ? huntDeerFor(enemy, speed, dt)
+      : false;
+
+    if (hunting) {
+      data.moving = true;
+    } else if (data.kind === 'animal' && data.type === 'deer') {
       if (distance < stats.aggro) {
         const away = new THREE.Vector3(-dx, 0, -dz).normalize();
         moveEnemySafely(enemy, away.x * dt * speed, away.z * dt * speed);
@@ -4671,7 +4741,9 @@ function update(dt) {
     cutsceneDirector.update(dt);
     return;
   }
-  cityWorld?.update(dt, player.position.x, player.position.z, state.dayTime);
+  cityWorld?.update(dt, player.position.x, player.position.z, state.dayTime, {
+    raining: Boolean(settings.weather)
+  });
   townEventSystem.update(dt, player.position.x, player.position.z);
   worldEventSystem.update(player.position.x, player.position.z);
   openWorldSimulation.update(dt, player.position.x, player.position.z);
@@ -5096,6 +5168,7 @@ body.rotation.x = -attackGlow * .22;
   updateDayNight(dt);
   updateShadowFocus();
   updateWeather(dt);
+  ecosystem.update(dt, player.position);
   updateFireflies(dt);
   if (motes.visible) updateMotes();
   combatFeedback.update(dt);
@@ -5146,7 +5219,7 @@ body.rotation.x = -attackGlow * .22;
   updateWorld(dt, yaw);
   updateQuestGuide();
   updateCompanion(dt, yaw);
-  systems.update(dt, yaw);
+  systems.update(dt, yaw, { raining: Boolean(settings.weather) });
 
   // multiplayerUI.update() publishes the local snapshot itself via
   // getLocalSnapshot(), so update() must not publish a second, diverging copy.
@@ -5536,6 +5609,7 @@ function prologueUpdate(dt) {
   updateDayNight(dt);
   updateShadowFocus();
   updateWeather(dt);
+  ecosystem.update(dt, player.position);
   updateFireflies(dt);
   if (motes.visible) updateMotes();
   updateWorld(dt, 0);
