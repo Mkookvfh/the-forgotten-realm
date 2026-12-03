@@ -6,11 +6,13 @@ This is a small WebSocket relay for two-player rooms. It does not host the game 
 
 1. Push this folder to the repository.
 2. Open Render and create a **New Web Service** from this repository.
-3. Set **Root Directory** to `server`, **Build Command** to `npm install`, and **Start Command** to `npm start`.
+3. Set **Root Directory** to `server`, **Build Command** to `npm ci`, and **Start Command** to `npm start`.
+
+`package-lock.json` is committed, so `npm ci` installs the exact `ws` version every deploy.
 4. Deploy. Copy the service URL (for example `https://your-service.onrender.com`).
 5. In the game's multiplayer panel, use the secure WebSocket URL: change `https://` to `wss://` (for example `wss://your-service.onrender.com`).
 
-The included `render.yaml` is a deployment blueprint. If Render asks for confirmation, review the service settings before creating it.
+The included `render.yaml` is a deployment blueprint (`buildCommand: npm ci`). If Render asks for confirmation, review the service settings before creating it.
 
 ## Test
 
