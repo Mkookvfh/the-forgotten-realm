@@ -4,6 +4,7 @@ import { createKenneySkybox } from './kenney-skybox.js';
 import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
 import { attachKayKitSkeletonModel, updateKayKitSkeletonAnimation, resetKayKitSkeletonAnimation } from './kaykit-skeleton-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
+import { loadSettings, saveSettings } from './game-settings.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
 import { buildStaggerState, getElementMultiplier, getLowHealthBossSpecial, getWeaknessHint } from './boss-weaknesses.js';
@@ -80,18 +81,8 @@ const companionUI = {
 };
 
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const settings = {
-  quality: 'medium',
-  sensitivity: 5,
-  weather: true,
-  sound: true,
-  music: true,
-  postfx: !isTouch,
-  dayNightMode: 'auto',
-  fpsLimit: 'auto',
-  mobileLayout: 'right',
-  perfMonitor: false
-};
+const settings = loadSettings(localStorage, { postfx: !isTouch });
+const persistSettings = () => saveSettings(settings, localStorage);
 const audio = createAudio();
 let currentSlot = 1;
 let dayNightMode = 'auto';
@@ -3715,6 +3706,7 @@ function campRest() {
   state.dayTime = .28;
   dayNightMode = 'auto';
   settings.dayNightMode = 'auto';
+  persistSettings();
   state.hp = state.maxHp;
   state.stamina = 100;
   state.mana = state.maxMana;
@@ -5195,6 +5187,7 @@ $('#time-toggle').addEventListener('click', () => {
     toast('เปิดระบบเวลาอัตโนมัติ');
   }
   settings.dayNightMode = dayNightMode;
+  persistSettings();
 });
 
 const inventoryOpenButton = $('#inventory-open');
@@ -5351,33 +5344,39 @@ const perfMonitorToggle = $('#perf-monitor-toggle');
 if (perfMonitorToggle) perfMonitorToggle.addEventListener('change', (e) => {
   settings.perfMonitor = e.target.checked;
   performanceMonitor.setEnabled(settings.perfMonitor);
+  persistSettings();
   toast(settings.perfMonitor ? 'เปิดหน้าทดสอบประสิทธิภาพแล้ว' : 'ปิดหน้าทดสอบประสิทธิภาพแล้ว');
 });
 
 $('#quality').addEventListener('change', (e) => {
   settings.quality = e.target.value;
   applySettings();
+  persistSettings();
 });
 
 $('#sensitivity').addEventListener('input', (e) => {
   settings.sensitivity = Number(e.target.value);
   applySettings();
+  persistSettings();
 });
 
 $('#rain-toggle').addEventListener('change', (e) => {
   settings.weather = e.target.checked;
   applySettings();
+  persistSettings();
 });
 
 const postfxToggle = $('#postfx-toggle');
 if (postfxToggle) postfxToggle.addEventListener('change', (e) => {
   settings.postfx = e.target.checked;
   applySettings();
+  persistSettings();
 });
 
 $('#sound-toggle').addEventListener('change', (e) => {
   settings.sound = e.target.checked;
   applySettings();
+  persistSettings();
   if (settings.sound) audio.play('pickup');
 });
 
@@ -5420,6 +5419,7 @@ $('#camp-cook').addEventListener('click', campCook);
 
 $('#fps-limit').addEventListener('change', (e) => {
   settings.fpsLimit = e.target.value;
+  persistSettings();
   toast(e.target.value === 'auto'
     ? 'ปลดล็อกเฟรมเรต'
     : `จำกัดที่ ${e.target.value} FPS`);
@@ -5428,12 +5428,14 @@ $('#fps-limit').addEventListener('change', (e) => {
 $('#mobile-layout').addEventListener('change', (e) => {
   settings.mobileLayout = e.target.value;
   applySettings();
+  persistSettings();
 });
 
 const musicToggle = $('#music-toggle');
 if (musicToggle) musicToggle.addEventListener('change', (e) => {
   settings.music = e.target.checked;
   applySettings();
+  persistSettings();
 });
 
 const classContainer = $('#inventory');
