@@ -67,6 +67,7 @@ export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
   const remoteAvatars = new Map();
   let socket = null;
   let adapter = null;
+  let closeHandler = null;
 
   open.addEventListener('click', () => {
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
@@ -80,10 +81,12 @@ export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
   function disconnect(showMessage = true) {
     session.disconnect();
     if (socket) {
+      if (closeHandler) socket.removeEventListener('close', closeHandler);
       socket.onclose = null;
       socket.onerror = null;
       try { socket.close(); } catch {}
     }
+    closeHandler = null;
     socket = null;
     adapter = null;
     for (const avatar of remoteAvatars.values()) scene.remove(avatar);
@@ -131,10 +134,11 @@ export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
       };
       const result = session.connect({ room: code, adapter, displayName: $('mp-name').value.trim() || 'ผู้เล่น' });
       if (!result.ok) throw new Error('เริ่มเซสชันไม่สำเร็จ');
-      socket.addEventListener('close', () => {
+      closeHandler = () => {
         session.disconnect();
         setStatus('การเชื่อมต่อขาดหาย · กดเข้าห้องอีกครั้ง', '#ffb6a9');
-      });
+      };
+      socket.addEventListener('close', closeHandler);
       open.textContent = `👥 ห้อง ${code}`;
       roomInput.value = code;
     } catch (error) {

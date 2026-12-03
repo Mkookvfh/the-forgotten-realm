@@ -41,6 +41,8 @@ export function createPrologue({ onDone }) {
     if (done) return;
     done = true;
     active = false;
+    root.removeEventListener('click', skip);
+    window.removeEventListener('keydown', onKey);
     root.classList.add('prologue-fade-out');
     setTimeout(() => root.remove(), 700);
     if (onDone) onDone();

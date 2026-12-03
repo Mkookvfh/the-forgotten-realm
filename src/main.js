@@ -429,21 +429,21 @@ function refreshClassUI() {
   }
 }
 
+function recalculateMaxHp() {
+  const classBonus = classDefs[state.classId]?.hpBonus || 0;
+  state.maxHp = 100 + (state.skills?.vitality || 0) * 15 + classBonus;
+  return state.maxHp;
+}
+
 function selectClass(id) {
   const def = classDefs[id];
   if (!def) return;
 
-  const previous = classDefs[state.classId];
-  if (previous && previous.hpBonus) {
-    state.maxHp = Math.max(100, state.maxHp - previous.hpBonus);
-  }
-
+  const previousMaxHp = state.maxHp;
   state.classId = state.classId === id ? null : id;
-
-  if (state.classId && def.hpBonus) {
-    state.maxHp += def.hpBonus;
-    state.hp = Math.min(state.maxHp, state.hp + def.hpBonus);
-  }
+  recalculateMaxHp();
+  const gain = Math.max(0, state.maxHp - previousMaxHp);
+  state.hp = Math.min(state.maxHp, state.hp + gain);
 
   refreshClassUI();
   refreshEquipmentUI();
@@ -473,7 +473,7 @@ function upgradeSkill(id) {
   if (id === 'might') {
     state.attackBonus = Math.min(5, state.skills.might * .5);
   } else if (id === 'vitality') {
-    state.maxHp = 100 + state.skills.vitality * 15;
+    recalculateMaxHp();
     state.hp = Math.min(state.maxHp, state.hp + 15);
   } else if (id === 'arcana') {
     state.maxMana = 100 + state.skills.arcana * 12;
@@ -2557,10 +2557,18 @@ function loadGame(slot = currentSlot) {
       state.mana = Number(data.state.mana);
     }
 
+    // Keep the saved HP and class through restoreState(), which rebuilds
+    // maxHp from the base formula and would otherwise drop the class bonus.
+    const savedHp = Number.isFinite(Number(data.state.hp))
+      ? Number(data.state.hp)
+      : state.hp;
+    state.classId = classDefs[data.state.classId] ? data.state.classId : null;
+
     systems.restoreState();
     systems.deserializeWorld(data.systems);
 
-    state.hp = THREE.MathUtils.clamp(state.hp, 0, state.maxHp);
+    recalculateMaxHp();
+    state.hp = THREE.MathUtils.clamp(savedHp, 0, state.maxHp);
     state.stamina = THREE.MathUtils.clamp(state.stamina, 0, 100);
     state.gold = Math.max(0, Math.floor(state.gold));
     state.weapon = weaponStats[data.state.weapon] ? data.state.weapon : 'sword';
@@ -2608,7 +2616,6 @@ function loadGame(slot = currentSlot) {
       systems.resetExploration();
     }
 
-    state.classId = classDefs[data.state.classId] ? data.state.classId : null;
     state.respawnPoint =
       Array.isArray(data.state.respawnPoint) &&
       data.state.respawnPoint.length === 2 &&
