@@ -1405,18 +1405,6 @@ scene.add(player);
 const multiplayerSession = createMultiplayerSession({ maxPlayers: 2 });
 window.theForgottenRealm = window.theForgottenRealm || {};
 window.theForgottenRealm.multiplayer = multiplayerSession;
-// The snapshot runs from the multiplayer UI's own loop, outside update(),
-// so it derives the animation from module state instead of loop locals.
-function localAnimationState() {
-  if (dodgeTimer > 0) return 'dodge';
-  if (attackAnimTimer > 0) return 'attack';
-  const walking = input.x !== 0 || input.y !== 0 ||
-    keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
-    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
-  if (!walking) return 'idle';
-  return (input.run || keys.ShiftLeft || keys.ShiftRight) ? 'run' : 'walk';
-}
-
 const multiplayerUI = createMultiplayerUI({
   session: multiplayerSession,
   scene,
@@ -1425,7 +1413,7 @@ const multiplayerUI = createMultiplayerUI({
     yaw: player.rotation.y,
     hp: state.hp,
     level: state.level,
-    animation: localAnimationState()
+    animation: currentAnimation
   })
 });
 
@@ -2096,6 +2084,8 @@ addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // ---------- Controls ----------
 const keys = Object.create(null);
 let runExhausted = false;
+// Set by update() each frame; the multiplayer UI snapshots from its own loop.
+let currentAnimation = 'idle';
 
 // One-shot actions prevent repeated jumping/interacting while holding.
 const input = {
@@ -4820,6 +4810,10 @@ const isRunning = moving &&
 
 const isAnimating = moving || isDodging;
 
+currentAnimation = isDodging ? 'dodge'
+  : attackAnimTimer > 0 ? 'attack'
+    : moving ? (isRunning ? 'run' : 'walk') : 'idle';
+
 const animationSpeed = isDodging
   ? 14
   : isRunning
@@ -5154,14 +5148,8 @@ body.rotation.x = -attackGlow * .22;
   updateCompanion(dt, yaw);
   systems.update(dt, yaw);
 
-  // Publish a sanitized local snapshot only when a transport is connected.
-  multiplayerSession.updateLocalSnapshot({
-    position: player.position,
-    yaw: player.rotation.y,
-    hp: state.hp,
-    level: state.level,
-    animation: dodgeTimer > 0 ? 'dodge' : attackAnimTimer > 0 ? 'attack' : moving ? (isRunning ? 'run' : 'walk') : 'idle'
-  });
+  // multiplayerUI.update() publishes the local snapshot itself via
+  // getLocalSnapshot(), so update() must not publish a second, diverging copy.
   multiplayerUI.update(performance.now());
 
   const portalHintDistance = Math.hypot(
