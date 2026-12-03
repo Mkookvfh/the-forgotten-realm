@@ -209,14 +209,18 @@ function createProceduralRig() {
     leg.name = side < 0 ? 'LeftLeg' : 'RightLeg';
     leg.position.set(side * .13, -.13, 0);
     hips.add(leg);
-    const thigh = makeCapsule(.125, .3, cloth);
-    thigh.position.y = -.2;
+    // Leg chain is sized so the boot sole reaches the ground plane. The hips
+    // sit at y .92 and each leg pivot at -.13, so the sole bottom has to land
+    // at -.778 in leg space; the last centimetre keeps the idle breathing dip
+    // from pushing the sole through the terrain.
+    const thigh = makeCapsule(.125, .34, cloth);
+    thigh.position.y = -.21;
     leg.add(thigh);
-    const shin = makeCapsule(.105, .25, leather);
-    shin.position.y = -.44;
+    const shin = makeCapsule(.105, .27, leather);
+    shin.position.y = -.49;
     leg.add(shin);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(.22, .13, .32), dark);
-    boot.position.set(0, -.59, .055);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(.22, .14, .32), dark);
+    boot.position.set(0, -.708, .055);
     boot.castShadow = true;
     leg.add(boot);
     legPivots.push({ side, pivot: leg });
