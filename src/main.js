@@ -1952,7 +1952,7 @@ const systems = createSystems({
     cameraEyeY = null;
     cameraGroundY = null;
     breakCombo();
-    worldStreamer.update(player.position);
+    worldStreamer.update(player.position, dt);
   },
   audio,
   onQuestCutscene: ({ title }) => {
