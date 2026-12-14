@@ -418,7 +418,10 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
           const materials = Array.isArray(object.material)
             ? object.material
             : [object.material];
-          materials.forEach((material) => {\n            styleMaterial(material, detail);\n            installTreeWind(material, foliageMaterials);\n          });
+          materials.forEach((material) => {
+            styleMaterial(material, detail);
+            installTreeWind(material, foliageMaterials);
+          });
           if (materials.some(
             (material) => material && HIDDEN_PROPS.has(material.name)
           )) {
@@ -455,7 +458,11 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
 
   function update(position, deltaTime = 0) {
     windTime += Math.max(0, Math.min(deltaTime, 0.1));
-    for (const material of foliageMaterials) {\n      const shader = material.userData.treeWindShader;\n      if (shader?.uniforms?.uTreeWindTime) shader.uniforms.uTreeWindTime.value = windTime;\n    }\n    if (!ready || !meta) return;
+    for (const material of foliageMaterials) {
+      const shader = material.userData.treeWindShader;
+      if (shader?.uniforms?.uTreeWindTime) shader.uniforms.uTreeWindTime.value = windTime;
+    }
+    if (!ready || !meta) return;
 
     const cx = Math.max(0, Math.min(
       meta.grid - 1,
