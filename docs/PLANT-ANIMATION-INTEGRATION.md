@@ -8,8 +8,8 @@ The uploaded source archive contained 730 RGBA PNG frames in 13 sequences. They 
 
 ## Install the generated atlas
 
-1. Download and extract the generated `plant-animation-assets.zip` bundle.
-2. Copy `plant-atlas.webp` into `public/assets/vegetation/` in the repository.
+1. Download `plant-atlas-for-github.zip`.
+2. Extract it at the repository root so its `public/assets/vegetation/` path is preserved.
 3. Keep the filename exactly `plant-atlas.webp`.
 4. Run `npm test` and `npm run build`, then check the game on Android.
 
@@ -28,3 +28,8 @@ The renderer intentionally fails soft if the optional WebP is missing: the exist
 The atlas uses transparent WebP and 64-pixel cells to keep mobile texture memory modest. The image is 768 x 4096 pixels; devices with a WebGL maximum texture size below 4096 will not display this atlas. In that case, split the atlas into smaller regional textures before release.
 
 Tree sway depends on the GLB exporter retaining descriptive foliage material names. If the source model uses generic material names, those meshes will remain static; inspect the loaded GLB material names before widening the matcher, so trunks and buildings are not accidentally animated.
+
+
+## Source rights
+
+The supplied ZIP contains PNG frames but no README or license file. Technical compatibility does not establish permission to redistribute the artwork in a public repository; verify the asset license before committing the WebP atlas to the public project.
