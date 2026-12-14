@@ -87,7 +87,7 @@ function createGrassMaterial() {
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGrassTime = { value: 0 };
-    shader.uniforms.uGrassStrength = { value: wind.strength };
+    shader.uniforms.uGrassStrength = { value: wind.enabled ? wind.strength : 0 };
     shader.uniforms.uGrassSpeed = { value: wind.speed };
     shader.uniforms.uGrassDirection = { value: new THREE.Vector2(wind.directionX, wind.directionZ) };
 
