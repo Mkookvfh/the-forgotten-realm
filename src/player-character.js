@@ -241,9 +241,13 @@ function createProceduralRig() {
 
 export function createPlayerCharacter(body, fallbackSprite, options = {}) {
   const modelUrl = options.modelUrl || 'assets/characters/player.glb';
-  const parts = createProceduralRig();
-  body.add(parts.rig);
-  fallbackSprite.visible = false;
+  // Pixel-art sprites are the default visual direction for the 3D world.
+  // Pass { mode: '3d' } to restore the procedural/optional GLB character.
+  const mode = options.mode === '3d' ? '3d' : 'pixel';
+  // Avoid allocating procedural meshes at all in pixel mode.
+  const parts = mode === '3d' ? createProceduralRig() : null;
+  if (parts) body.add(parts.rig);
+  fallbackSprite.visible = mode === 'pixel';
 
   let mixer = null;
   let modelRoot = null;
@@ -331,10 +335,12 @@ export function createPlayerCharacter(body, fallbackSprite, options = {}) {
     }
   }
 
-  tryLoadRiggedModel();
+  if (mode === '3d') tryLoadRiggedModel();
 
   return {
+    mode,
     update(dt, state = {}) {
+      if (mode === 'pixel') return;
       setArmor(state.armor || 'leather');
       const anim = state.dodging ? 'dodge'
         : state.hurt ? 'hurt'

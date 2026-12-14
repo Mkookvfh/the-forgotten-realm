@@ -13,6 +13,7 @@ import {
   createGrassTile,
   updateGrassWind
 } from './grass-generator.js';
+import { createPlantAnimationField } from './plant-animation-field.js';
 
 export function createVegetationManager({
   scene,
@@ -34,6 +35,7 @@ export function createVegetationManager({
   const tiles = new Map();
   const config = VEGETATION_CONFIG;
   const density = getVegetationDensity(mobile);
+  const plantField = createPlantAnimationField({ scene, getHeight, mobile });
 
   let elapsedTime = 0;
   let lastUpdateX = NaN;
@@ -87,6 +89,7 @@ const regionId =
     : regionData?.id;
 
 const biome = getVegetationBiome(regionId);
+    plantField.addTile(tileX, tileZ, tileSize, regionId);
 
     count = Math.max(
       0,
@@ -121,6 +124,7 @@ const biome = getVegetationBiome(regionId);
 
       if (outside) {
         root.remove(mesh);
+        plantField.removeTile(x, z);
 
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -161,6 +165,7 @@ const biome = getVegetationBiome(regionId);
     for (const mesh of tiles.values()) {
       updateGrassWind(mesh, elapsedTime);
     }
+    plantField.update(deltaTime);
   }
 
   function dispose() {
@@ -171,6 +176,7 @@ const biome = getVegetationBiome(regionId);
     }
 
     tiles.clear();
+    plantField.dispose();
     scene.remove(root);
   }
 

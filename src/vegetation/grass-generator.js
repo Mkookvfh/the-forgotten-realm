@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VEGETATION_CONFIG } from './vegetation-config.js';
 
 // สร้างใบหญ้า 1 กอ
 function createGrassGeometry() {
@@ -75,6 +76,7 @@ function createGrassGeometry() {
 
 // สร้างวัสดุหญ้าพร้อมระบบลม
 function createGrassMaterial() {
+  const wind = VEGETATION_CONFIG.wind;
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.95,
@@ -84,14 +86,18 @@ function createGrassMaterial() {
   });
 
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uGrassTime = {
-      value: 0
-    };
+    shader.uniforms.uGrassTime = { value: 0 };
+    shader.uniforms.uGrassStrength = { value: wind.enabled ? wind.strength : 0 };
+    shader.uniforms.uGrassSpeed = { value: wind.speed };
+    shader.uniforms.uGrassDirection = { value: new THREE.Vector2(wind.directionX, wind.directionZ) };
 
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       `#include <common>
        uniform float uGrassTime;
+       uniform float uGrassStrength;
+       uniform float uGrassSpeed;
+       uniform vec2 uGrassDirection;
        varying float vGrassHeight;`
     );
 
@@ -103,14 +109,15 @@ function createGrassMaterial() {
 
        
        float windWave =
-         sin(uGrassTime * 1.8
+         sin(uGrassTime * uGrassSpeed
          + instanceMatrix[3][0] * 0.15
-         + instanceMatrix[3][2] * 0.15) * 0.7
-         + sin(uGrassTime * 0.9
-         + instanceMatrix[3][0] * 0.08) * 0.3;
+         + instanceMatrix[3][2] * 0.15) * 0.72
+         + sin(uGrassTime * uGrassSpeed * 0.55
+         + instanceMatrix[3][0] * 0.08
+         - instanceMatrix[3][2] * 0.06) * 0.28;
 
-       transformed.x += windWave * grassHeight * 0.18;
-       transformed.z += windWave * grassHeight * 0.10;
+       transformed.x += windWave * grassHeight * uGrassStrength * uGrassDirection.x;
+       transformed.z += windWave * grassHeight * uGrassStrength * uGrassDirection.y;
 
        vGrassHeight = clamp(grassHeight, 0.0, 1.1);
       `

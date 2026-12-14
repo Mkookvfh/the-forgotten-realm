@@ -5006,7 +5006,7 @@ body.rotation.x = -attackGlow * .22;
     WORLD_BOUNDS.maxZ - 10
   );
 
-  worldStreamer.update(player.position);
+  worldStreamer.update(player.position, dt);
   frontierWorld?.update(player.position);
   vegetation.update(player.position, dt);
   ambientBirds.update(dt, player.position);

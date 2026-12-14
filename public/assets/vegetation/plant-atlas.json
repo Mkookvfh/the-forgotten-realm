@@ -1,0 +1,23 @@
+{
+  "image": "plant-atlas.webp",
+  "cellWidth": 64,
+  "cellHeight": 64,
+  "columns": 12,
+  "rows": 64,
+  "totalFrames": 730,
+  "animations": {
+    "BlueFlower1": { "startFrame": 0, "frameCount": 60, "fps": 10, "loop": true },
+    "BlueFlower2": { "startFrame": 60, "frameCount": 60, "fps": 10, "loop": true },
+    "Plant 1": { "startFrame": 120, "frameCount": 90, "fps": 10, "loop": true },
+    "Plant 2": { "startFrame": 216, "frameCount": 90, "fps": 10, "loop": true },
+    "Plant 3": { "startFrame": 312, "frameCount": 90, "fps": 10, "loop": true },
+    "Plant 4": { "startFrame": 408, "frameCount": 60, "fps": 10, "loop": true },
+    "Plant 5": { "startFrame": 468, "frameCount": 60, "fps": 10, "loop": true },
+    "Plant 6": { "startFrame": 528, "frameCount": 60, "fps": 10, "loop": true },
+    "Plant 7": { "startFrame": 588, "frameCount": 60, "fps": 10, "loop": true },
+    "Plant 8 Poison": { "startFrame": 648, "frameCount": 30, "fps": 10, "loop": true },
+    "Plant Wind 1": { "startFrame": 684, "frameCount": 30, "fps": 10, "loop": true },
+    "PlantJump": { "startFrame": 720, "frameCount": 20, "fps": 10, "loop": true },
+    "PlantJump2": { "startFrame": 744, "frameCount": 20, "fps": 10, "loop": true }
+  }
+}
