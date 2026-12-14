@@ -267,6 +267,50 @@ function styleMaterial(material, detail) {
   material.needsUpdate = true;
 }
 
+const FOLIAGE_MATERIAL_NAME = /(leaf|leaves|foliage|tree|bush|plant|canopy)/i;
+
+function installTreeWind(material, foliageMaterials) {
+  if (!material?.isMeshStandardMaterial || !FOLIAGE_MATERIAL_NAME.test(material.name || '')) {
+    return;
+  }
+  if (material.userData.treeWindInstalled) {
+    foliageMaterials.add(material);
+    return;
+  }
+
+  const previousCompile = material.onBeforeCompile;
+  const previousCacheKey = material.customProgramCacheKey?.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    previousCompile?.(shader, renderer);
+    shader.uniforms.uTreeWindTime = { value: 0 };
+    shader.uniforms.uTreeWindStrength = { value: 0.075 };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+       uniform float uTreeWindTime;
+       uniform float uTreeWindStrength;`
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       float canopyWeight = smoothstep(0.0, 2.5, transformed.y);
+       float treeGust = sin(
+         uTreeWindTime * 0.82
+         + transformed.x * 0.035
+         + transformed.z * 0.028
+       );
+       transformed.x += treeGust * uTreeWindStrength * canopyWeight;
+       transformed.z += cos(uTreeWindTime * 0.61 + transformed.x * 0.025)
+         * uTreeWindStrength * 0.32 * canopyWeight;`
+    );
+    material.userData.treeWindShader = shader;
+  };
+  material.customProgramCacheKey = () => `${previousCacheKey ? previousCacheKey() : ''}|tree-wind-v1`;
+  material.userData.treeWindInstalled = true;
+  material.needsUpdate = true;
+  foliageMaterials.add(material);
+}
+
 export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail = 3 }) {
   const loader = new GLTFLoader();
   const root = new THREE.Group();
@@ -276,6 +320,8 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
   const loaded = new Map();
   const requested = new Set();
   const collisionGrids = new Map();
+  const foliageMaterials = new Set();
+  let windTime = 0;
 
   let meta = null;
   let heightmap = null;
@@ -347,8 +393,9 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
       if (!object.isMesh) return;
       if (object.geometry) object.geometry.dispose();
       if (Array.isArray(object.material)) {
-        object.material.forEach((material) => material.dispose());
+        object.material.forEach((material) => { foliageMaterials.delete(material); material.dispose(); });
       } else if (object.material) {
+        foliageMaterials.delete(object.material);
         object.material.dispose();
       }
     });
@@ -371,7 +418,7 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
           const materials = Array.isArray(object.material)
             ? object.material
             : [object.material];
-          materials.forEach((material) => styleMaterial(material, detail));
+          materials.forEach((material) => {\n            styleMaterial(material, detail);\n            installTreeWind(material, foliageMaterials);\n          });
           if (materials.some(
             (material) => material && HIDDEN_PROPS.has(material.name)
           )) {
@@ -406,8 +453,9 @@ export function createWorldStreamer({ scene, baseUrl = 'assets/world/', detail =
     );
   }
 
-  function update(position) {
-    if (!ready || !meta) return;
+  function update(position, deltaTime = 0) {
+    windTime += Math.max(0, Math.min(deltaTime, 0.1));
+    for (const material of foliageMaterials) {\n      const shader = material.userData.treeWindShader;\n      if (shader?.uniforms?.uTreeWindTime) shader.uniforms.uTreeWindTime.value = windTime;\n    }\n    if (!ready || !meta) return;
 
     const cx = Math.max(0, Math.min(
       meta.grid - 1,
