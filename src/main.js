@@ -1952,7 +1952,7 @@ const systems = createSystems({
     cameraEyeY = null;
     cameraGroundY = null;
     breakCombo();
-    worldStreamer.update(player.position, dt);
+    worldStreamer.update(player.position);
   },
   audio,
   onQuestCutscene: ({ title }) => {
@@ -5006,7 +5006,7 @@ body.rotation.x = -attackGlow * .22;
     WORLD_BOUNDS.maxZ - 10
   );
 
-  worldStreamer.update(player.position);
+  worldStreamer.update(player.position, dt);
   frontierWorld?.update(player.position);
   vegetation.update(player.position, dt);
   ambientBirds.update(dt, player.position);
