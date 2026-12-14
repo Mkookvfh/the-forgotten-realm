@@ -244,9 +244,9 @@ export function createPlayerCharacter(body, fallbackSprite, options = {}) {
   // Pixel-art sprites are the default visual direction for the 3D world.
   // Pass { mode: '3d' } to restore the procedural/optional GLB character.
   const mode = options.mode === '3d' ? '3d' : 'pixel';
-  const parts = createProceduralRig();
-  body.add(parts.rig);
-  parts.rig.visible = mode === '3d';
+  // Avoid allocating procedural meshes at all in pixel mode.
+  const parts = mode === '3d' ? createProceduralRig() : null;
+  if (parts) body.add(parts.rig);
   fallbackSprite.visible = mode === 'pixel';
 
   let mixer = null;
