@@ -171,9 +171,14 @@ export function createPlantAnimationField({
           float column = mod(frameIndex, uColumns);
           float row = floor(frameIndex / uColumns);
 
+          vec2 cellUv = mix(
+            vec2(0.5 / 64.0),
+            vec2(63.5 / 64.0),
+            uv
+          );
           vAtlasUv = vec2(
-            (column + uv.x) / uColumns,
-            1.0 - (row + (1.0 - uv.y)) / uRows
+            (column + cellUv.x) / uColumns,
+            1.0 - (row + (1.0 - cellUv.y)) / uRows
           );
 
           vec4 viewCenter = modelViewMatrix * vec4(aCenter, 1.0);
