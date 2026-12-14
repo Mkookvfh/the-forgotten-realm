@@ -216,8 +216,8 @@ export function createPlantAnimationField({
       atlas = texture;
       atlas.colorSpace = THREE.SRGBColorSpace;
       atlas.magFilter = THREE.LinearFilter;
-      atlas.minFilter = THREE.LinearMipmapLinearFilter;
-      atlas.generateMipmaps = true;
+      atlas.minFilter = THREE.LinearFilter;
+      atlas.generateMipmaps = false;
       rebuild();
     },
     undefined,
