@@ -268,7 +268,7 @@ function styleMaterial(material, detail) {
   material.needsUpdate = true;
 }
 
-const FOLIAGE_MATERIAL_NAME = /(leaf|leaves|foliage|tree|bush|plant|canopy)/i;
+const FOLIAGE_MATERIAL_NAME = /(leaf|leaves|foliage|bush|plant|canopy)/i;
 
 function installTreeWind(material, foliageMaterials) {
   if (!material?.isMeshStandardMaterial || !FOLIAGE_MATERIAL_NAME.test(material.name || '')) {
