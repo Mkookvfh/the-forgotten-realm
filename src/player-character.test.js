@@ -8,12 +8,9 @@ test('uses the pixel-art sprite by default and keeps the 3D rig hidden', () => {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 
   const character = createPlayerCharacter(body, sprite);
-  const rig = body.getObjectByName('ProceduralPlayerRig');
-
   assert.equal(character.mode, 'pixel');
   assert.equal(sprite.visible, true);
-  assert.ok(rig);
-  assert.equal(rig.visible, false);
+  assert.equal(body.getObjectByName('ProceduralPlayerRig'), null);
 
   assert.doesNotThrow(() => character.update(1 / 60, {
     moving: true,
