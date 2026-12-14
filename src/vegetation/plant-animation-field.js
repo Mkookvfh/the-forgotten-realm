@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VEGETATION_CONFIG } from './vegetation-config.js';
 
 export const PLANT_ANIMATIONS = {
   BlueFlower1: { startFrame: 0, frameCount: 60, fps: 10 },
@@ -65,7 +66,9 @@ export function createPlantAnimationField({
   const loader = new THREE.TextureLoader();
   const columns = 12;
   const rows = 64;
-  const wind = mobile ? 0.10 : 0.14;
+  const wind = VEGETATION_CONFIG.wind.enabled
+    ? VEGETATION_CONFIG.wind.strength * (mobile ? 0.55 : 0.78)
+    : 0;
   let elapsedTime = 0;
   let atlas = null;
   let mesh = null;
