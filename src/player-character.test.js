@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createPlayerCharacter } from './player-character.js';
 
-test('uses the pixel-art sprite by default and keeps the 3D rig hidden', () => {
+test('uses the pixel-art sprite by default without allocating the 3D rig', () => {
   const body = new THREE.Group();
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial());
 
   const character = createPlayerCharacter(body, sprite);
   assert.equal(character.mode, 'pixel');
   assert.equal(sprite.visible, true);
-  assert.equal(body.getObjectByName('ProceduralPlayerRig'), null);
+  assert.equal(body.getObjectByName('ProceduralPlayerRig'), undefined);
 
   assert.doesNotThrow(() => character.update(1 / 60, {
     moving: true,
