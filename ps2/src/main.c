@@ -4,9 +4,9 @@
 #include <libpad.h>
 #include <gsKit.h>
 #include <dmaKit.h>
+#include <stdio.h>
+#include "gameplay.h"
 
-#define WORLD_LENGTH 3600.0f
-#define PLAYER_SPEED 2.2f
 #define FOOTSTEP_DISTANCE 48.0f
 #define RUMBLE_FRAMES 2
 
@@ -93,12 +93,122 @@ static void start_footstep_rumble(enum Surface surface)
     rumble_frames_left = RUMBLE_FRAMES;
 }
 
-static void draw_scene(GSGLOBAL *gs, float camera, float player_x, float tick, int moving)
+static int game_char_index(char character)
+{
+    if (character >= 'A' && character <= 'Z') return character - 'A';
+    if (character >= '0' && character <= '9') return 26 + character - '0';
+    return -1;
+}
+
+static void draw_text(GSGLOBAL *gs, float x, float y, const char *text,
+                      float scale, u64 tint)
+{
+    static const unsigned char glyphs[36][5] = {
+        {7, 5, 7, 5, 5}, {6, 5, 6, 5, 6}, {7, 4, 4, 4, 7},
+        {6, 5, 5, 5, 6}, {7, 4, 6, 4, 7}, {7, 4, 6, 4, 4},
+        {7, 4, 5, 5, 7}, {5, 5, 7, 5, 5}, {7, 2, 2, 2, 7},
+        {1, 1, 1, 5, 7}, {5, 5, 6, 5, 5}, {4, 4, 4, 4, 7},
+        {5, 7, 7, 5, 5}, {5, 7, 7, 7, 5}, {7, 5, 5, 5, 7},
+        {7, 5, 7, 4, 4}, {7, 5, 5, 7, 1}, {7, 5, 7, 6, 5},
+        {7, 4, 7, 1, 7}, {7, 2, 2, 2, 2}, {5, 5, 5, 5, 7},
+        {5, 5, 5, 5, 2}, {5, 5, 7, 7, 5}, {5, 5, 2, 5, 5},
+        {5, 5, 2, 2, 2}, {7, 1, 2, 4, 7},
+        {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7},
+        {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1}, {7, 4, 7, 1, 7},
+        {7, 4, 7, 5, 7}, {7, 1, 1, 1, 1}, {7, 5, 7, 5, 7},
+        {7, 5, 7, 1, 7}
+    };
+    while (*text) {
+        int index = game_char_index(*text++);
+        int row, column;
+        if (index >= 0) {
+            for (row = 0; row < 5; ++row) {
+                for (column = 0; column < 3; ++column) {
+                    if (glyphs[index][row] & (1u << (2 - column)))
+                        rect(gs, x + column * scale, y + row * scale,
+                             scale, scale, tint);
+                }
+            }
+        }
+        x += scale * 4.0f;
+    }
+}
+
+static void draw_hud(GSGLOBAL *gs, const GameState *game)
+{
+    char value[12];
+    float width = (float)gs->Width;
+    float hp_width = 132.0f * game->hp / game->max_hp;
+    u64 ivory = color(242, 231, 197);
+
+    rect(gs, 8, 8, 226, 72, color(24, 27, 35));
+    rect(gs, 8, 8, 226, 2, color(190, 148, 79));
+    draw_text(gs, 16, 15, "FORGOTTEN REALM", 2, ivory);
+    draw_text(gs, 16, 31, "HP", 2, ivory);
+    rect(gs, 42, 31, 136, 8, color(65, 53, 54));
+    rect(gs, 44, 33, hp_width, 4, color(179, 47, 53));
+    draw_text(gs, 16, 47, "LVL", 2, ivory);
+    sprintf(value, "%d", game->level);
+    draw_text(gs, 46, 47, value, 2, ivory);
+    draw_text(gs, 75, 47, "XP", 2, ivory);
+    rect(gs, 96, 49, 82, 6, color(55, 59, 68));
+    rect(gs, 98, 51, 78.0f * game->xp / (game->level * 100.0f), 2,
+         color(90, 171, 192));
+
+    rect(gs, width - 156, 8, 148, 62, color(24, 27, 35));
+    rect(gs, width - 156, 8, 148, 2, color(190, 148, 79));
+    draw_text(gs, width - 148, 15, "HUNT", 2, ivory);
+    sprintf(value, "%d/5", game->kills);
+    draw_text(gs, width - 148, 31, value, 2, ivory);
+    draw_text(gs, width - 148, 45, "POTIONS", 2, ivory);
+    sprintf(value, "%d", game->potions);
+    draw_text(gs, width - 88, 45, value, 2, color(115, 194, 220));
+
+    rect(gs, 8, gs->Height - 33, 274, 25, color(24, 27, 35));
+    draw_text(gs, 16, gs->Height - 26, "SQUARE ATTACK", 2, ivory);
+    draw_text(gs, 16, gs->Height - 15, "CIRCLE DODGE TRI POTION", 1.5f,
+              color(205, 198, 174));
+    rect(gs, width - 80, gs->Height - 33, 72, 25, color(24, 27, 35));
+    draw_text(gs, width - 72, gs->Height - 26, "GOLD", 2, ivory);
+    sprintf(value, "%d", game->gold);
+    draw_text(gs, width - 72, gs->Height - 15, value, 1.5f,
+              color(238, 195, 91));
+
+    if (game->game_over) {
+        rect(gs, width * 0.5f - 115, gs->Height * 0.5f - 34, 230, 68,
+             color(18, 19, 26));
+        draw_text(gs, width * 0.5f - 76, gs->Height * 0.5f - 20,
+                  "YOU FELL", 3, color(224, 89, 84));
+        draw_text(gs, width * 0.5f - 92, gs->Height * 0.5f + 4,
+                  "CROSS RESTART", 2, ivory);
+    } else if (game->kills >= GAME_ENEMY_COUNT) {
+        rect(gs, width * 0.5f - 120, 78, 240, 26, color(18, 34, 31));
+        draw_text(gs, width * 0.5f - 92, 86, "QUEST COMPLETE", 2,
+                  color(152, 220, 159));
+    }
+}
+
+static void draw_enemy(GSGLOBAL *gs, float x, float ground, int hp)
+{
+    rect(gs, x - 11, ground - 43, 22, 18, color(79, 45, 50));
+    rect(gs, x - 13, ground - 25, 26, 24, color(106, 52, 54));
+    rect(gs, x - 12, ground - 1, 9, 15, color(53, 43, 47));
+    rect(gs, x + 3, ground - 1, 9, 15, color(53, 43, 47));
+    rect(gs, x - 7, ground - 37, 3, 3, color(235, 119, 72));
+    rect(gs, x + 4, ground - 37, 3, 3, color(235, 119, 72));
+    rect(gs, x - 13, ground - 50, 26, 4, color(48, 34, 38));
+    rect(gs, x - 12, ground - 49, 24.0f * hp / 3.0f, 2,
+         color(190, 51, 55));
+}
+
+static void draw_scene(GSGLOBAL *gs, float camera, const GameState *game,
+                       float tick, int moving)
 {
     float w = (float)gs->Width;
     float h = (float)gs->Height;
     float ground = h * 0.78f;
     float hero_x = w * 0.34f;
+    float player_x = game->player_x;
     enum Region region = region_at(player_x);
     u64 sky = color(151, 205, 224);
     u64 meadow = color(91, 150, 91);
@@ -220,16 +330,37 @@ static void draw_scene(GSGLOBAL *gs, float camera, float player_x, float tick, i
             tree(gs, x, ground + 20, 0.65f + (i % 3) * 0.18f);
     }
 
+    for (int i = 0; i < GAME_ENEMY_COUNT; ++i) {
+        float x;
+        if (!game->enemies[i].active) continue;
+        x = game->enemies[i].x - camera;
+        if (x > -40 && x < w + 40)
+            draw_enemy(gs, x, ground + 20, game->enemies[i].hp);
+    }
+
     /* Animated blockout traveler. Replace with authored pixel-art sprite sheets later. */
     {
         float phase = moving ? sinf(tick * 0.55f) : 0.0f;
         float bob = moving ? fabsf(phase) * 1.5f : 0.0f;
         float leg_a = phase * 4.0f;
         float leg_b = -phase * 4.0f;
-        rect(gs, hero_x - 8, ground - 42 + bob, 16, 17, color(45, 47, 55));
-        rect(gs, hero_x - 11, ground - 25 + bob, 22, 25, color(83, 83, 112));
-        rect(gs, hero_x - 10 + leg_a, ground - 2 + bob, 7, 14, color(45, 47, 55));
-        rect(gs, hero_x + 3 + leg_b, ground - 2 + bob, 7, 14, color(45, 47, 55));
+        float attack_x = game->facing > 0 ? hero_x + 9 : hero_x - 43;
+        int visible = game->invulnerable == 0 || (game->invulnerable / 3) % 2 == 0;
+        if (visible) {
+            rect(gs, hero_x - 8, ground - 42 + bob, 16, 17, color(45, 47, 55));
+            rect(gs, hero_x - 11, ground - 25 + bob, 22, 25, color(83, 83, 112));
+            rect(gs, hero_x - 10 + leg_a, ground - 2 + bob, 7, 14,
+                 color(45, 47, 55));
+            rect(gs, hero_x + 3 + leg_b, ground - 2 + bob, 7, 14,
+                 color(45, 47, 55));
+            if (game->attack_animation > 0) {
+                rect(gs, attack_x, ground - 29, 34, 5,
+                     color(231, 211, 155));
+                rect(gs, game->facing > 0 ? hero_x + 35 : hero_x - 40,
+                     ground - 37, 5, 20,
+                     color(231, 211, 155));
+            }
+        }
     }
 
     /* Foreground grass moves faster than the camera for depth. */
@@ -248,10 +379,13 @@ int main(void)
 {
     GSGLOBAL *gs;
     struct padButtonStatus buttons;
-    float player_x = 120.0f, camera = 0.0f, tick = 0.0f;
+    GameState game;
+    float camera = 0.0f, tick = 0.0f;
     int pad_open;
     int pad_motor_setup_state = 0; /* 0=not started, 1=align request pending, 2=done */
+    int direction = 0;
 
+    game_init(&game);
     SifInitRpc(0);
     padInit(0);
     pad_open = padPortOpen(0, 0, pad_buffer);
@@ -275,6 +409,7 @@ int main(void)
 
     for (;;) {
         u16 pressed = 0;
+        unsigned int game_input = 0;
         if (pad_open && padGetState(0, 0) == PAD_STATE_STABLE) {
             if (pad_motor_setup_state == 0 && padGetReqState(0, 0) == PAD_RSTAT_COMPLETE) {
                 /* DualShock 2: enable the large motor; no motor is required for play. */
@@ -301,18 +436,25 @@ int main(void)
             previous_select_down = select_down;
         }
 
-        previous_player_x = player_x;
-        if (pressed & PAD_LEFT)  { player_x -= PLAYER_SPEED; tick += 1.0f; }
-        if (pressed & PAD_RIGHT) { player_x += PLAYER_SPEED; tick += 1.0f; }
-        if (player_x < 0) player_x = 0;
-        if (player_x > WORLD_LENGTH) player_x = WORLD_LENGTH;
+        if (pressed & PAD_LEFT) game_input |= GAME_INPUT_LEFT;
+        if (pressed & PAD_RIGHT) game_input |= GAME_INPUT_RIGHT;
+        if (pressed & PAD_SQUARE) game_input |= GAME_INPUT_ATTACK;
+        if (pressed & PAD_CIRCLE) game_input |= GAME_INPUT_DODGE;
+        if (pressed & PAD_TRIANGLE) game_input |= GAME_INPUT_POTION;
+        if (pressed & PAD_CROSS) game_input |= GAME_INPUT_RESTART;
+
+        previous_player_x = game.player_x;
+        game_update(&game, game_input);
+        direction = game.player_x > previous_player_x ? 1 :
+                    game.player_x < previous_player_x ? -1 : 0;
+        if (direction) tick += 1.0f;
 
         {
-            float walked = fabsf(player_x - previous_player_x);
+            float walked = fabsf(game.player_x - previous_player_x);
             distance_since_step += walked;
             if (walked > 0.0f && distance_since_step >= FOOTSTEP_DISTANCE) {
                 distance_since_step = 0.0f;
-                start_footstep_rumble(surface_at(player_x));
+                start_footstep_rumble(surface_at(game.player_x));
             }
         }
         if (rumble_frames_left > 0) {
@@ -320,14 +462,14 @@ int main(void)
             if (rumble_frames_left == 0) stop_rumble();
         }
 
-        camera = player_x - (float)gs->Width * 0.34f;
+        camera = game.player_x - (float)gs->Width * 0.34f;
         if (camera < 0) camera = 0;
-        if (camera > WORLD_LENGTH - (float)gs->Width)
-            camera = WORLD_LENGTH - (float)gs->Width;
+        if (camera > GAME_WORLD_LENGTH - (float)gs->Width)
+            camera = GAME_WORLD_LENGTH - (float)gs->Width;
 
         gsKit_clear(gs, color(151, 205, 224));
-        draw_scene(gs, camera, player_x, tick,
-                   (pressed & (PAD_LEFT | PAD_RIGHT)) != 0);
+        draw_scene(gs, camera, &game, tick, direction != 0);
+        draw_hud(gs, &game);
         gsKit_queue_exec(gs);
         gsKit_sync_flip(gs);
     }
