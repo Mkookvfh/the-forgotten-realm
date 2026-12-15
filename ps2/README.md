@@ -1,33 +1,45 @@
-# THE FORGOTTEN PATH — Native PS2 2D prototype
+# THE FORGOTTEN REALM — PS2 action-RPG prototype
 
-This folder is the **PlayStation 2 native project**, separate from the existing web/mobile prototype.
+This is a native PS2 adaptation, separate from the Three.js web game. It is an early playable 2D side-scrolling action-RPG slice; it is **not** a direct 3D port or an AAA release.
 
-## Game direction
-- 2D side-scrolling scenic exploration
-- Peaceful walking only; no monsters and no combat
-- Landscapes, paths, trees, clouds, a lake, and distant mountains
-- PS2 controller support (D-pad left/right)
+## Playable systems
+- Move through a scrolling world with D-pad left/right.
+- Attack nearby enemies with Square; face an enemy before attacking.
+- Dodge with Circle, including a short invulnerability window.
+- Use a healing potion with Triangle.
+- Defeat five enemies to complete the hunt, gain gold and XP, and level up.
+- Enemy contact attacks, health bars, player health, XP, potion count, and gold are shown in the HUD.
+- Cross restarts after defeat. Select toggles optional DualShock 2 rumble.
 
-## Current milestone
-The first C prototype draws placeholder scenery with gsKit and moves a placeholder traveler using libpad. It now includes separate cloud/mountain/foreground parallax speeds, corrected world-to-camera positioning, and a simple two-leg walking blockout that returns to an idle pose when the D-pad is released. It estimates footstep distance and maps provisional world zones to subtle, brief DualShock 2 large-motor pulses (grass, wood, shallow water, forest, snow). SELECT toggles rumble. If the controller does not expose a supported motor, movement continues without vibration. The traveler is still primitive geometry, not a finished pixel-art sprite sheet. Four initial region blockouts now have distinct palettes and landmarks: Whispering Valley (old stones), Glowwood Canopy (night sky, stars, moon, glowing plants), Mirror Lake Ruins (ruin silhouettes and water), and Cloudreach Summit (snowy ridge). Region boundaries are provisional and the scenery is still primitive GS geometry, not final art. Next milestones: authored sprite frames, animated scenery, sound, and save/checkpoint support.
+The renderer still uses GS primitive blockouts rather than authored 3D models or finished sprite art. The full web game's equipment, crafting, NPC dialogue, companions, dungeons, save slots, and online play are not implemented in this PS2 prototype.
 
-## Build requirements
-A PC or remote Linux build environment with the PS2DEV toolchain, PS2SDK, and gsKit is required. Android can edit this repository, but is not a practical native PS2 compile/test environment.
-
-In a configured PS2DEV shell, install/build gsKit as described by its upstream project, then:
+## Build and test
+A Linux/PC build environment with PS2DEV, PS2SDK, and gsKit is required. In a configured PS2DEV shell:
 
 ```sh
 cd ps2
 make
 ```
 
-Expected output: `forgotten_path.elf`. Test in PCSX2 or on compatible PS2 hardware. The build has not yet been verified in a PS2SDK environment.
+The expected output is `forgotten_path.elf`. Test it in PCSX2 or compatible PS2 hardware. A PS2SDK build has not yet been verified.
+
+The platform-independent combat/progression logic can be tested on a host compiler:
+
+```sh
+cd ps2
+make test-gameplay
+```
 
 ## Controls
-- D-pad left/right: walk
-- SELECT: toggle optional gentle DualShock 2 rumble
-- No combat, enemies, or timed challenges
+- D-pad left/right: move
+- Square: attack
+- Circle: dodge
+- Triangle: use potion
+- Cross: restart after defeat
+- Select: toggle optional rumble
 
-## Notes
-- Renderer uses simple GS primitives as placeholder art.
-- Video mode uses gsKit's detected default PS2 mode.
+## Next development milestones
+1. Verify native build and playability in PCSX2.
+2. Replace primitive characters and scenery with PS2-budgeted art and animation.
+3. Add a second region, a boss encounter, rest points, and save data.
+4. Add equipment, skills, shops/crafting, and NPC quests in small, testable stages.
