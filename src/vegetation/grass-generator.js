@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VEGETATION_CONFIG } from './vegetation-config.js';
 
 // สร้างใบหญ้า 1 กอ
 function createGrassGeometry() {
@@ -83,15 +84,24 @@ function createGrassMaterial() {
     vertexColors: false
   });
 
+  const wind = VEGETATION_CONFIG.wind;
+  const windUniforms = {
+    uGrassTime: { value: 0 },
+    uGrassWind: { value: new THREE.Vector4(
+      wind.directionX, wind.directionZ,
+      wind.enabled ? wind.strength : 0, wind.speed
+    ) }
+  };
+  material.userData.windUniforms = windUniforms;
+
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uGrassTime = {
-      value: 0
-    };
+    Object.assign(shader.uniforms, windUniforms);
 
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       `#include <common>
        uniform float uGrassTime;
+       uniform vec4 uGrassWind;
        varying float vGrassHeight;`
     );
 
@@ -102,15 +112,22 @@ function createGrassMaterial() {
        float grassHeight = position.y;
 
        
+       float windTime = uGrassTime * uGrassWind.w;
        float windWave =
-         sin(uGrassTime * 1.8
+         sin(windTime * 1.5
          + instanceMatrix[3][0] * 0.15
          + instanceMatrix[3][2] * 0.15) * 0.7
-         + sin(uGrassTime * 0.9
+         + sin(windTime * 0.75
          + instanceMatrix[3][0] * 0.08) * 0.3;
-
-       transformed.x += windWave * grassHeight * 0.18;
-       transformed.z += windWave * grassHeight * 0.10;
+       // Convert the world-space wind to each rotated grass instance's
+       // local axes. Keep the base fixed and bend the tips more.
+       vec2 windWorld = uGrassWind.xy;
+       vec2 windLocal = vec2(
+         dot(normalize(instanceMatrix[0].xz), windWorld),
+         dot(normalize(instanceMatrix[2].xz), windWorld)
+       );
+       transformed.xz += windLocal * windWave
+         * grassHeight * grassHeight * uGrassWind.z;
 
        vGrassHeight = clamp(grassHeight, 0.0, 1.1);
       `
@@ -206,9 +223,8 @@ export function createGrassTile({
 
 // อัปเดตแรงลมของหญ้า
 export function updateGrassWind(mesh, time) {
-  const shader = mesh?.material?.userData?.shader;
-
-  if (shader?.uniforms?.uGrassTime) {
-    shader.uniforms.uGrassTime.value = time;
+  const uniforms = mesh?.material?.userData?.windUniforms;
+  if (uniforms && Number.isFinite(time)) {
+    uniforms.uGrassTime.value = time;
   }
 }
