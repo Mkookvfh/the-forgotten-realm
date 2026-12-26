@@ -34,11 +34,12 @@ function randomRoomCode() {
 export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
   const root = document.createElement('div');
   root.id = 'multiplayer-panel';
-  root.style.cssText = 'position:fixed;right:12px;top:88px;z-index:30;pointer-events:auto;font:12px system-ui;color:#f3eadb;max-width:min(320px,calc(100vw - 24px));';
+  root.style.cssText = 'position:fixed;left:50%;top:12vh;transform:translateX(-50%);width:320px;z-index:30;pointer-events:none;font:12px system-ui;color:#f3eadb;max-width:min(320px,calc(100vw - 24px));';
   root.innerHTML = `
     <button id="mp-open" style="background:#171d2a;color:#eee;border:1px solid #766a99;border-radius:10px;padding:9px 12px;font-weight:700">👥 เล่นออนไลน์ 2 คน</button>
-    <div id="mp-box" style="display:none;margin-top:8px;background:rgba(10,13,22,.96);border:1px solid #62577d;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0008">
+    <div id="mp-box" style="pointer-events:auto;overflow:auto;max-height:80vh;display:none;margin-top:8px;background:rgba(10,13,22,.96);border:1px solid #62577d;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0008">
       <strong style="display:block;margin-bottom:8px;color:#d6c4ff">MULTIPLAYER · 2 PLAYERS</strong>
+      <button id="mp-close" type="button" style="position:absolute;right:10px;top:8px;background:none;border:0;color:#fff;font-size:16px">✕</button>
       <label style="display:block;margin:6px 0">เซิร์ฟเวอร์ WSS
         <input id="mp-server" value="${DEFAULT_SERVER}" autocomplete="url" style="display:block;width:100%;margin-top:4px;padding:8px;border-radius:7px;background:#080b12;color:#fff;border:1px solid #4d5366">
       </label>
@@ -57,8 +58,12 @@ export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
       <small style="display:block;margin-top:8px;color:#a8a2b4">ผู้เล่น 2 คน · แชร์รหัสห้องให้เพื่อน · ต้องใช้เซิร์ฟเวอร์ WSS ที่ออนไลน์</small>
     </div>`;
   document.body.appendChild(root);
+  // The opener lives in the settings panel so it no longer covers the minimap.
+  const openButton = root.querySelector('#mp-open');
+  openButton.style.pointerEvents = 'auto';
+  document.querySelector('#settings-panel')?.appendChild(openButton);
 
-  const $ = (id) => root.querySelector('#' + id);
+  const $ = (id) => id === 'mp-open' ? openButton : root.querySelector('#' + id);
   const open = $('mp-open');
   const box = $('mp-box');
   const roomInput = $('mp-room');
@@ -70,7 +75,11 @@ export function createMultiplayerUI({ session, scene, getLocalSnapshot }) {
   let closeHandler = null;
 
   open.addEventListener('click', () => {
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    document.querySelector('#settings-close')?.click();
+    box.style.display = 'block';
+  });
+  $('mp-close').addEventListener('click', () => {
+    box.style.display = 'none';
   });
 
   function setStatus(message, color = '#c8c0d9') {

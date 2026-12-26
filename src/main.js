@@ -4,6 +4,7 @@ import { createKenneySkybox } from './kenney-skybox.js';
 import { attachGhostModel, updateGhostModelAnimation, resetGhostModelAnimation } from './ghost-model.js';
 import { attachKayKitSkeletonModel, updateKayKitSkeletonAnimation, resetKayKitSkeletonAnimation } from './kaykit-skeleton-model.js';
 import { CURRENT_SAVE_VERSION, parseSaveWithBackup, isValidSaveRaw } from './single-player-save.js';
+import { LAST_SLOT_KEY, clearSlot, getSaveKey, pickResumeSlot, readSlotRaw } from './save-slots.js';
 import { loadSettings, saveSettings } from './game-settings.js';
 import { createDungeonProgression } from './dungeon-progression.js';
 import { getBossPhaseCombatProfile, getBossOpeningMultiplier, getBossAttackPattern, getBossCombo } from './boss-combat.js';
@@ -87,6 +88,9 @@ const settings = loadSettings(localStorage, { postfx: !isTouch });
 const persistSettings = () => saveSettings(settings, localStorage);
 const audio = createAudio();
 let currentSlot = 1;
+// Slot auto-save may write to. It changes only after a load or manual save, never
+// by merely selecting a slot, and stays null when a save could not be read.
+let activeSlot = null;
 let dayNightMode = 'auto';
 
 const weaponStats = {
@@ -204,9 +208,6 @@ const openWorldSimulation = createOpenWorldSimulation(state, {
   }
 });
 
-function getSaveKey(slot = currentSlot) {
-  return `forgotten-realm-save-v1-slot-${slot}`;
-}
 
 function readSaveSlotInfo(slot) {
   try {
@@ -2180,7 +2181,7 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', clearInputs);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    saveGame(false);
+    autoSave();
     clearInputs();
   }
 });
@@ -2410,10 +2411,47 @@ function enemySaveKey(type, homeX, homeZ) {
   return `${type}@${Number(homeX).toFixed(3)},${Number(homeZ).toFixed(3)}`;
 }
 
+function setActiveSlot(slot) {
+  activeSlot = slot;
+  currentSlot = slot;
+  if (saveSlotSelectEl()) saveSlotSelectEl().value = String(slot);
+  try {
+    localStorage.setItem(LAST_SLOT_KEY, String(slot));
+  } catch (error) {
+    console.warn('Could not remember save slot:', error);
+  }
+}
+
+function saveSlotSelectEl() {
+  return document.querySelector('#save-slot');
+}
+
+function autoSave() {
+  if (activeSlot !== null) saveGame(false, activeSlot);
+}
+
+function newGame() {
+  if (!confirm(`เริ่มเกมใหม่ในช่อง ${currentSlot}? เซฟในช่องนี้จะถูกลบ`)) return;
+  activeSlot = null; // the reload must not auto-save the old progress back
+  clearSlot(localStorage, currentSlot);
+  localStorage.setItem(LAST_SLOT_KEY, String(currentSlot));
+  location.reload();
+}
+
+function resumeGame() {
+  const slot = pickResumeSlot(localStorage);
+  const { primary, backup } = readSlotRaw(localStorage, slot);
+  if (primary || backup) {
+    currentSlot = slot;
+    loadGame(slot);
+  } else {
+    setActiveSlot(slot);
+  }
+  refreshSaveSlotSummary();
+}
+
 function saveGame(showMessage = true, slot = currentSlot) {
   if (typeof showMessage !== 'boolean') showMessage = true;
-  currentSlot = slot;
-
   const payload = {
     version: CURRENT_SAVE_VERSION,
     savedAt: new Date().toISOString(),
@@ -2466,6 +2504,8 @@ function saveGame(showMessage = true, slot = currentSlot) {
 
     localStorage.setItem(saveKey, serialized);
     if (slot === 1) localStorage.setItem('forgotten-realm-save-v1', serialized);
+    // Auto-save must not move the slot the player has selected.
+    if (showMessage) setActiveSlot(slot);
     refreshSaveSlotSummary();
     if (showMessage) toast(`บันทึกความคืบหน้าช่อง ${slot} แล้ว`);
   } catch (error) {
@@ -2476,18 +2516,16 @@ function saveGame(showMessage = true, slot = currentSlot) {
 
 function loadGame(slot = currentSlot) {
   try {
-    const raw = localStorage.getItem(getSaveKey(slot)) ||
-      (slot === 1 ? localStorage.getItem('forgotten-realm-save-v1') : null);
-    if (!raw) return toast(`ยังไม่มีข้อมูลบันทึกช่อง ${slot}`);
+    const { primary, backup } = readSlotRaw(localStorage, slot);
+    if (!primary && !backup) return toast(`ยังไม่มีข้อมูลบันทึกช่อง ${slot}`);
 
-    const backupRaw = localStorage.getItem(`${getSaveKey(slot)}-backup`);
-    const parsedSave = parseSaveWithBackup(raw, backupRaw);
+    const parsedSave = parseSaveWithBackup(primary, backup);
     const data = parsedSave.data;
     if (parsedSave.recovered) {
       toast(`กู้คืนเซฟสำรองของช่อง ${slot} แล้ว`);
     }
 
-    currentSlot = slot;
+    activeSlot = null; // stays off if restoring fails part-way
     pendingCitySave = Array.isArray(data.cities) ? data.cities : null;
     if (cityWorld && pendingCitySave) {
       cityWorld.restoreWorld?.(pendingCitySave);
@@ -2748,6 +2786,7 @@ function loadGame(slot = currentSlot) {
     systems.refreshInventoryUI();
     systems.refreshQuestUI();
     systems.renderShop();
+    setActiveSlot(slot);
     toast(`โหลดเกมช่อง ${slot} แล้ว`);
   } catch (error) {
     console.error(error);
@@ -3266,7 +3305,7 @@ if (companionUI.order) {
     if (!state.companion) return;
     state.companionOrder = state.companionOrder === 'hold' ? 'follow' : 'hold';
     refreshCompanionHud();
-    saveGame(false);
+    autoSave();
     const def = COMPANION_DEFS[state.companion];
     toast(state.companionOrder === 'hold'
       ? `${def.name}จะยืนเฝ้าบริเวณนี้`
@@ -4750,7 +4789,7 @@ function update(dt) {
     autoSaveTimer += dt;
 
   if (autoSaveTimer >= 30) {
-    saveGame(false);
+    autoSave();
     autoSaveTimer = 0;
   }
   
@@ -5521,6 +5560,7 @@ if (classContainer) {
 
 $('#save-button').addEventListener('click', () => saveGame(true, currentSlot));
 $('#load-button').addEventListener('click', () => loadGame(currentSlot));
+$('#new-game-button').addEventListener('click', newGame);
 
 for (const id of Object.keys(weaponStats)) {
   const button = $(`#weapon-${id}`);
@@ -5664,5 +5704,6 @@ function animate(now = performance.now()) {
   }
 }
 
+resumeGame();
 prologue.start();
 animate();

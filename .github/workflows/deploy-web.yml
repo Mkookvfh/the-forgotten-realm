@@ -19,18 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Extract 3D world assets
-        run: |
-          mkdir -p public/assets/world
-          unzip -o open-world-dark-fantasy-obj.zip -d public/assets/world
-          
       - name: Prepare existing repository asset packs
         run: python3 scripts/prepare-user-asset-packs.py
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
+      - run: npm test
       - run: npm run build -- --base=/the-forgotten-realm/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
